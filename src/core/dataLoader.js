@@ -19,7 +19,7 @@ const RESOURCES = {
     file: "activeZhaoMeditateCanye.json.gz",
     cacheKey: "activeZhaoMeditateCanye.json",
   },
-  skillAuto: { file: "skillAuto.json.gz", cacheKey: "skillAuto.json" },
+  skillAuto: { file: "skillAuto.json.gz", cacheKey: "skillAuto.json", normalizeFloat: true },
   bookSkills: { file: "bookSkills.json.gz", cacheKey: "bookSkills.json" },
   meridianMapConfig: {
     file: "MeridianMapConfig.json.gz",
@@ -157,6 +157,27 @@ function singleFlight(key, factory) {
   return p;
 }
 
+// 浮点归一化：消除数据源自带的精度尾差（如 0.7000000000000001 → 0.7）
+// skillAuto.json.gz 原文约有 200 处此类值，是数据导出时产生的，加载时统一修正
+function normalizeFloat(value, digits = 4) {
+  if (typeof value === "number") {
+    return Number.isInteger(value) ? value : Number(value.toFixed(digits));
+  }
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      value[i] = normalizeFloat(value[i], digits);
+    }
+    return value;
+  }
+  if (value && typeof value === "object") {
+    for (const key of Object.keys(value)) {
+      value[key] = normalizeFloat(value[key], digits);
+    }
+    return value;
+  }
+  return value;
+}
+
 // 加载版本信息
 export async function loadVersion() {
   return singleFlight("version", async () => {
@@ -193,15 +214,18 @@ export async function loadResource(resourceId) {
     // IndexedDB 缓存
     const cached = await cacheGet(versionedKey(def.cacheKey));
     if (cached) {
-      memoryData.set(memKey, cached);
-      return cached;
+      // 旧缓存可能未归一化，读取时统一修正
+      const data = def.normalizeFloat ? normalizeFloat(cached) : cached;
+      memoryData.set(memKey, data);
+      return data;
     }
 
     // 网络拉取
     const { data } = await fetchWithFallback(def.file);
-    await cacheSet(versionedKey(def.cacheKey), data);
-    memoryData.set(memKey, data);
-    return data;
+    const finalData = def.normalizeFloat ? normalizeFloat(data) : data;
+    await cacheSet(versionedKey(def.cacheKey), finalData);
+    memoryData.set(memKey, finalData);
+    return finalData;
   });
 }
 

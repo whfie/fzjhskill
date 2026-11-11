@@ -99,7 +99,7 @@ function createSortGroup(onChange) {
     { key: "dodge", label: "闪避系数" },
     { key: "atkSpd", label: "攻速系数" },
     { key: "potEfficiency", label: "潜能效率" },
-    { key: "neili", label: "内力系数" },
+    { key: "neili", label: "恢复系数" },
     { key: "HpRate", label: "生命系数" },
     { key: "avgAtk", label: "招式平均攻击" },
     { key: "avgDam", label: "招式平均伤害" },

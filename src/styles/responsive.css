@@ -134,13 +134,43 @@
     font-size: 0.75rem;
   }
 
-  /* 被动技能表格横向滚动 */
-  .passive-table {
-    font-size: 0.75rem;
+  /* 被动技能：表格切换为卡片列表，保证所有字段完整可见 */
+  .passive-table-wrap {
+    display: none;
   }
-  .passive-table th,
-  .passive-table td {
-    padding: 6px 8px;
+  .passive-move-list {
+    display: flex;
+  }
+  .passive-move-card {
+    padding: 11px;
+  }
+  .passive-move-head {
+    margin-bottom: 9px;
+  }
+  .passive-move-name {
+    font-size: 0.94rem;
+  }
+  .passive-move-order {
+    font-size: 0.64rem;
+    padding: 1px 5px;
+  }
+  .passive-move-stats {
+    gap: 5px;
+  }
+  .passive-move-stat {
+    padding: 6px 1px 5px;
+  }
+  .passive-move-stat .stat-k {
+    font-size: 0.62rem;
+  }
+  .passive-move-stat .stat-v {
+    font-size: 0.9rem;
+  }
+  .passive-move-desc {
+    margin-top: 9px;
+    padding: 7px 9px;
+    font-size: 0.75rem;
+    line-height: 1.6;
   }
 
   /* 计算器网格 */

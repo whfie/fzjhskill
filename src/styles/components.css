@@ -1238,6 +1238,9 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   overflow: hidden;
+  /* 中等宽度下允许横向滚动，避免列被裁切 */
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .passive-table {
@@ -1257,6 +1260,7 @@
   font-weight: 600;
   color: var(--text-secondary);
   background: var(--bg-secondary);
+  white-space: nowrap;
 }
 
 .passive-table tr:last-child td {
@@ -1265,6 +1269,117 @@
 .passive-table tr:hover td {
   background: var(--bg-hover);
 }
+
+/* ===== 被动招式卡片（移动端） ===== */
+.passive-move-list {
+  display: none;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.passive-move-card {
+  padding: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+
+.passive-move-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.passive-move-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 「第N招」序号标签 */
+.passive-move-order {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-light);
+  color: var(--accent);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.passive-move-name {
+  font-family: var(--font-heading);
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.passive-move-tags {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.passive-move-tags .badge {
+  padding: 2px 8px;
+  font-size: 0.7rem;
+  border-radius: 999px;
+}
+
+/* 四项数值：独立小卡片 */
+.passive-move-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.passive-move-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 2px 6px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+}
+
+.passive-move-stat .stat-k {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.passive-move-stat .stat-v {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+/* 招式描述：淡底引用块 */
+.passive-move-desc {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border-left: 2px solid var(--border-strong);
+  background: var(--bg-input);
+  font-size: 0.78rem;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  word-break: break-word;
+}
+
 
 /* ===== 效果标签组 ===== */
 .effect-tags {

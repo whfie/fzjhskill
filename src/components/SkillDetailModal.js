@@ -580,6 +580,13 @@ function renderActiveSkillGroup(
 }
 
 // ===== 被动技能弹窗 =====
+// 数值格式化：消除浮点误差（原始数据存在 0.7000000000000001 这类值）
+function formatPassiveNumber(val, digits = 2) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return "0";
+  return String(Number(n.toFixed(digits)));
+}
+
 export function showPassiveSkillsModal(skillName, skillId, skillAutoData) {
   const passiveSkills = skillAutoData?.[skillId];
   const modal = new Modal({
@@ -599,9 +606,27 @@ export function showPassiveSkillsModal(skillName, skillId, skillAutoData) {
     return;
   }
 
-  const skills = Object.values(passiveSkills);
+  const skills = Object.values(passiveSkills).map((s) => {
+    const rawTitle = s.skillText || "";
+    // 拆出「第N招」与招式名，供移动端卡片分层展示
+    const matched = /^(第[一二三四五六七八九十百]+招)[：:]\s*(.*)$/.exec(rawTitle);
+    return {
+      skillText: rawTitle,
+      order: matched ? matched[1] : "",
+      name: matched ? matched[2] : rawTitle,
+      action: s.action || "",
+      atk: formatPassiveNumber(s.atk),
+      dam: formatPassiveNumber(s.dam),
+      hitRate: formatPassiveNumber(s.hitRate),
+      duration: formatPassiveNumber(
+        (Number(s.preDuration) || 0) + (Number(s.aftDuration) || 0),
+      ),
+      damageType: s.damageType || "",
+      lv: s.lv,
+    };
+  });
 
-  // 表格（与主动技能风格统一）
+  // 桌面端：表格（与主动技能风格统一）
   const tableWrap = el("div", { class: "passive-table-wrap" });
   const table = el("table", { class: "passive-table" });
   table.appendChild(
@@ -610,8 +635,8 @@ export function showPassiveSkillsModal(skillName, skillId, skillAutoData) {
         el("th", {}, "技能效果"),
         el("th", {}, "描述"),
         el("th", {}, "攻击系数"),
-        el("th", {}, "伤害力"),
-        el("th", {}, "命中率"),
+        el("th", {}, "附加伤害"),
+        el("th", {}, "命中系数"),
         el("th", {}, "前后摇"),
         el("th", {}, "伤害类型"),
         el("th", {}, "解锁等级"),
@@ -620,23 +645,75 @@ export function showPassiveSkillsModal(skillName, skillId, skillAutoData) {
   );
 
   const tbody = el("tbody", {});
+  // 移动端：卡片列表（8 列表格在窄屏无法完整展示，改为竖排卡片）
+  const cardList = el("div", { class: "passive-move-list" });
+
   skills.forEach((s) => {
     tbody.appendChild(
       el("tr", {}, [
-        el("td", {}, s.skillText || ""),
-        el("td", {}, s.action || ""),
-        el("td", {}, String(s.atk || 0)),
-        el("td", {}, String(s.dam || 0)),
-        el("td", {}, String(s.hitRate || 0)),
-        el("td", {}, ((s.preDuration || 0) + (s.aftDuration || 0)).toFixed(2)),
-        el("td", {}, s.damageType || ""),
-        el("td", {}, String(s.lv || "")),
+        el("td", {}, s.skillText),
+        el("td", {}, s.action),
+        el("td", {}, s.atk),
+        el("td", {}, s.dam),
+        el("td", {}, s.hitRate),
+        el("td", {}, s.duration),
+        el("td", {}, s.damageType),
+        el("td", {}, s.lv ? String(s.lv) : ""),
+      ]),
+    );
+
+    const tags = [];
+    if (s.damageType) {
+      tags.push(el("span", { class: "badge badge-muted" }, s.damageType));
+    }
+    tags.push(
+      el(
+        "span",
+        { class: `badge ${s.lv ? "badge-info" : "badge-success"}` },
+        s.lv ? `Lv${s.lv}` : "初始",
+      ),
+    );
+
+    cardList.appendChild(
+      el("div", { class: "passive-move-card" }, [
+        el("div", { class: "passive-move-head" }, [
+          el("div", { class: "passive-move-title" }, [
+            s.order
+              ? el("span", { class: "passive-move-order" }, s.order)
+              : null,
+            el("span", { class: "passive-move-name" }, s.name || "招式"),
+          ]),
+          el("span", { class: "passive-move-tags" }, tags),
+        ]),
+        el("div", { class: "passive-move-stats" }, [
+          el("div", { class: "passive-move-stat" }, [
+            el("span", { class: "stat-k" }, "攻击系数"),
+            el("span", { class: "stat-v" }, s.atk),
+          ]),
+          el("div", { class: "passive-move-stat" }, [
+            el("span", { class: "stat-k" }, "附加伤害"),
+            el("span", { class: "stat-v" }, s.dam),
+          ]),
+          el("div", { class: "passive-move-stat" }, [
+            el("span", { class: "stat-k" }, "命中系数"),
+            el("span", { class: "stat-v" }, s.hitRate),
+          ]),
+          el("div", { class: "passive-move-stat" }, [
+            el("span", { class: "stat-k" }, "前后摇"),
+            el("span", { class: "stat-v" }, s.duration),
+          ]),
+        ]),
+        s.action
+          ? el("div", { class: "passive-move-desc" }, s.action)
+          : null,
       ]),
     );
   });
+
   table.appendChild(tbody);
   tableWrap.appendChild(table);
   body.appendChild(tableWrap);
+  body.appendChild(cardList);
 
   modal.show();
 }
