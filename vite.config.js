@@ -25,6 +25,7 @@ export default defineConfig({
         shenbing: resolve(__dirname, "shenbing.html"),
         equipment: resolve(__dirname, "equipment.html"),
         quanjiao: resolve(__dirname, "quanjiao.html"),
+        pvp: resolve(__dirname, "pvp.html"),
       },
       output: {
         // 将共享的第三方依赖与公共模块提取到单独 chunk，优化缓存

@@ -62,6 +62,15 @@ export async function initHeader(currentPage = "") {
         },
         "装备查询",
       ),
+      el(
+        "a",
+        {
+          class: `nav-link ${currentPage === "pvp" ? "active" : ""}`,
+          href: "pvp.html",
+          "data-short": "攻速",
+        },
+        "攻速计算",
+      ),
     ]),
     el("div", { class: "header-actions" }, [
       buildThemeSwitcher(),

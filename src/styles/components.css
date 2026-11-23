@@ -2159,3 +2159,317 @@
 .filter-badge.active .sort-order-icon {
   opacity: 1;
 }
+
+/* ===== PVP 攻击间隔计算页 ===== */
+.calc-static {
+  cursor: default;
+}
+.calc-static:hover {
+  background: var(--bg-secondary);
+}
+
+.calc-params .filter-panel-content {
+  padding-top: 14px;
+}
+
+.calc-formula {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-light);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+.calc-formula summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-weight: 600;
+  user-select: none;
+}
+.calc-formula summary:hover {
+  color: var(--accent);
+}
+.calc-formula-list {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  font-family: var(--font-code);
+  line-height: 1.7;
+  word-break: break-word;
+}
+.calc-formula-list span {
+  color: var(--accent);
+}
+
+.calc-summary-section {
+  margin-bottom: 20px;
+}
+.calc-summary-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.calc-summary-title {
+  font-size: 1.05rem;
+}
+.calc-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 10px;
+}
+.calc-stat {
+  position: relative;
+  overflow: hidden;
+  padding: 11px 14px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+}
+.calc-stat::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--border-strong);
+  opacity: 0.45;
+}
+.calc-stat-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+.calc-stat-value {
+  font-family: var(--font-code);
+  font-size: 1.24rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+.calc-stat-unit {
+  margin-left: 3px;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+.calc-stat-accent {
+  background: var(--accent-light);
+  border-color: var(--accent);
+}
+.calc-stat-accent::before {
+  background: var(--accent);
+  opacity: 1;
+}
+.calc-stat-accent .calc-stat-value {
+  color: var(--accent);
+}
+
+.calc-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.calc-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.calc-seg-btn {
+  padding: 4px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  transition: all var(--transition);
+}
+.calc-seg-btn:hover {
+  color: var(--text-primary);
+}
+.calc-seg-btn.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.calc-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+.calc-check input {
+  accent-color: var(--accent);
+}
+.calc-hint {
+  margin-bottom: 10px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.calc-table th,
+.calc-table td {
+  white-space: nowrap;
+}
+.calc-table th.num,
+.calc-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.calc-table td.calc-metric-cell {
+  font-weight: 700;
+  color: var(--accent);
+}
+.calc-table tr.calc-current td {
+  background: var(--accent-light);
+}
+.calc-table tr.calc-current:hover td {
+  background: var(--accent-light);
+}
+
+.calc-lookup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 9px 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+.calc-lookup input {
+  width: 84px;
+  padding: 4px 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+}
+.calc-lookup input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.calc-lookup strong {
+  font-family: var(--font-code);
+  color: var(--accent);
+}
+
+.calc-empty {
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.calc-chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.calc-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 460px;
+}
+.chart-grid {
+  stroke: var(--border-light);
+  stroke-width: 1;
+}
+.chart-axis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+.chart-area {
+  fill: var(--accent);
+  opacity: 0.07;
+}
+.chart-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.chart-dot {
+  fill: var(--accent);
+  stroke: var(--bg-card);
+  stroke-width: 1.5;
+}
+.chart-label {
+  fill: var(--text-muted);
+  font-family: var(--font-code);
+  font-size: 11px;
+}
+.chart-value {
+  fill: var(--accent);
+  font-family: var(--font-code);
+  font-size: 11px;
+  font-weight: 700;
+}
+.chart-change {
+  fill: var(--text-secondary);
+  font-weight: 600;
+}
+.chart-current {
+  stroke: var(--warning);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.chart-current-label {
+  fill: var(--warning);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.calc-table-wrap {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: auto hidden;
+}
+
+.calc-toolbar > * {
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .calc-table-header {
+    flex-wrap: wrap;
+  }
+  .calc-table-header .filter-panel-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+.calc-scroll-hint {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .calc-table .calc-col-secondary {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .calc-scroll-hint {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+}
