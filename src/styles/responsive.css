@@ -20,24 +20,43 @@
     padding: calc(var(--header-h) + 16px) 12px 32px;
   }
 
-  /* 顶部导航简化 */
+  /* 顶部导航：页面入口收进菜单，主题与刷新保留在外侧 */
   .app-header {
     padding: 0 12px;
     gap: 8px;
   }
-  .header-brand {
-    font-size: 1rem;
-  }
   .header-nav {
-    gap: 2px;
+    display: none;
   }
-  .nav-link {
-    padding: 6px 10px;
-    font-size: 0;
+  .app-header .header-mobile-title {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-right: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-heading);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--accent);
   }
-  .nav-link::after {
-    content: attr(data-short);
-    display: inline;
+  .app-header .header-menu-btn {
+    display: flex;
+    flex: none;
+  }
+  .app-header .header-menu-panel.open {
+    display: block;
+  }
+  .header-actions {
+    flex: none;
+    gap: 4px;
+  }
+  .header-menu-links {
+    gap: 4px;
+  }
+  .header-menu-link {
+    padding: 9px 2px;
     font-size: 0.8rem;
   }
 
@@ -230,14 +249,15 @@
 
 /* 小屏手机 */
 @media (max-width: 480px) {
-  .header-brand {
-    display: none;
+  .app-header {
+    padding: 0 8px;
+    gap: 6px;
   }
-  .nav-link {
-    padding: 6px 8px;
-    font-size: 0;
+  .app-header .header-mobile-title {
+    font-size: 0.9rem;
   }
-  .nav-link::after {
+  .header-menu-link {
+    padding: 8px 2px;
     font-size: 0.75rem;
   }
   .theme-btn span {

@@ -100,6 +100,45 @@
   color: var(--text-primary);
 }
 
+/* 移动端导航：桌面端默认隐藏 */
+.app-header .header-mobile-title,
+.app-header .header-menu-btn,
+.app-header .header-menu-panel {
+  display: none;
+}
+
+.header-menu-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  padding: 4px 12px 12px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+}
+
+.header-menu-links {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.header-menu-link {
+  padding: 10px 4px;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.header-menu-link.active {
+  background: var(--accent-light);
+  color: var(--accent);
+  font-weight: 600;
+}
+
 /* ===== 按钮 ===== */
 .btn {
   display: inline-flex;

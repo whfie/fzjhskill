@@ -1,0 +1,1133 @@
+/* @TEMP-DPS-GATE 临时门禁样式，整段到下一个「秒伤计算页」标题之前，验证通过后删除
+   ===== 秒伤计算页：口令门禁 ===== */
+.dps-gate {
+  min-height: calc(100vh - 180px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+}
+.dps-gate-card {
+  width: min(420px, 100%);
+  padding: 28px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+.dps-gate-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  background: var(--bg-secondary);
+  border-radius: 999px;
+}
+.dps-gate-title {
+  margin: 12px 0 6px;
+  font-size: 1.4rem;
+  color: var(--text-primary);
+}
+.dps-gate-desc {
+  margin: 0 0 18px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.dps-gate-row {
+  display: flex;
+  gap: 8px;
+}
+.dps-gate-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 0.86rem;
+  font-family: inherit;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.dps-gate-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.dps-gate-error {
+  margin-top: 10px;
+  font-size: 0.76rem;
+  color: var(--danger);
+}
+
+/* ===== 秒伤计算页 ===== */
+
+.dps-tpl-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 9px 12px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+}
+.dps-tpl-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.dps-tpl-select {
+  min-width: 160px;
+  max-width: 240px;
+  padding: 5px 8px;
+  font-size: 0.8rem;
+  font-family: inherit;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.dps-tpl-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.dps-tpl-hint {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.dps-name-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dps-name-label {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+.dps-name-body .search-input {
+  width: 100%;
+}
+
+.dps-derived {
+  margin-top: 14px;
+}
+.dps-derived-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+}
+.dps-derived-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 34px 9px 11px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.dps-derived-item:hover {
+  border-color: var(--border);
+}
+.dps-derived-label {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.dps-derived-value {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-code);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* 派生量：卡片右上角的公式说明入口 */
+.dps-derived-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dps-derived-hint {
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+/* 派生量卡片右上角：实心圆 + 白 i，颜色随主题 --accent / --accent-text 变化 */
+.dps-help-btn {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.9;
+  transition: transform 0.16s ease, opacity 0.16s ease, filter 0.16s ease;
+}
+.dps-help-btn svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+.dps-help-btn .dps-help-disc {
+  fill: var(--accent);
+  transition: fill 0.16s ease;
+}
+.dps-help-btn .dps-help-i {
+  fill: var(--accent-text);
+}
+.dps-help-btn .dps-help-i-stem {
+  fill: none;
+  stroke: var(--accent-text);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.dps-help-btn:hover,
+.dps-help-btn:focus-visible {
+  opacity: 1;
+  outline: none;
+  transform: scale(1.14) translateY(-1px);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.2));
+}
+.dps-help-btn:hover .dps-help-disc,
+.dps-help-btn:focus-visible .dps-help-disc {
+  fill: var(--accent-hover);
+}
+.dps-help-btn:active {
+  transform: scale(1.02);
+}
+
+/* 派生量公式说明弹窗 */
+.dps-formula-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dps-formula-sec-title {
+  margin-bottom: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.dps-formula-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 11px;
+  background: var(--bg-code);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+}
+.dps-formula-lines.is-sub {
+  background: var(--bg-input);
+}
+.dps-formula-line {
+  font-family: var(--font-code);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.dps-formula-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--accent-light);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+.dps-formula-result strong {
+  font-family: var(--font-code);
+  font-size: 1.02rem;
+  color: var(--accent);
+}
+/* 当前参数取值：卡片式键值网格，与页面的派生量卡片同一视觉语言 */
+.dps-param-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.dps-param-item {
+  min-width: 0;
+  padding: 8px 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+}
+.dps-param-label {
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+.dps-param-value {
+  font-family: var(--font-code);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.dps-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.dps-search-bar {
+  flex: 1 1 260px;
+  max-width: 420px;
+  margin: 0;
+}
+.dps-search-input {
+  width: 100%;
+}
+.dps-toolbar-row .stats-info {
+  margin: 0;
+}
+/* 参照武学下拉：与搜索框同一行，固定宽度避免挤压 */
+.dps-ref-field { flex: 0 0 auto; min-width: 0; }
+.dps-ref-field .dps-combo { width: 240px; }
+@media (max-width: 768px) {
+  .dps-ref-field .dps-combo { width: 100%; }
+}
+/* 相对秒伤：正红负绿（与表格涨跌色一致） */
+.dps-table td.dps-rel-up { color: var(--danger); font-weight: 600; }
+.dps-table td.dps-rel-down { color: var(--success); font-weight: 600; }
+
+/* 神兵显示档位：三选一单选框 */
+.dps-weapon-view {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+}
+.dps-weapon-view .calc-check {
+  gap: 4px;
+}
+.dps-weapon-view input[type="radio"] {
+  margin: 0;
+  cursor: pointer;
+}
+
+/* 搜索框清空入口 */
+.dps-search-bar .dps-search-input {
+  padding-right: 40px;
+}
+.dps-search-clear {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.dps-search-clear svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.dps-clear-disc {
+  fill: var(--bg-hover);
+  stroke: var(--text-muted);
+  stroke-width: 1.2;
+}
+.dps-clear-cross {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.dps-search-clear:hover .dps-clear-disc,
+.dps-search-clear:focus-visible .dps-clear-disc {
+  fill: var(--accent-light);
+  stroke: var(--accent);
+}
+.dps-search-clear:hover .dps-clear-cross,
+.dps-search-clear:focus-visible .dps-clear-cross {
+  stroke: var(--accent);
+}
+.dps-search-clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.dps-table-wrap {
+  width: 100%;
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  -webkit-overflow-scrolling: touch;
+}
+.dps-table {
+  width: 100%;
+  /* 不再强制 1500px 最小宽度：列宽按内容自适应，常见分辨率下不出现横向滚动条 */
+  border-collapse: collapse;
+  table-layout: auto;
+}
+.dps-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-card);
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+.dps-table th,
+.dps-table td {
+  padding: 4px 5px;
+  font-size: 0.75rem;
+  text-align: center;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border-light);
+}
+/* 覆盖通用 .calc-table .num 的右对齐，让列标题与数据全部居中 */
+.dps-table th.num,
+.dps-table td.num,
+.dps-table thead th {
+  text-align: center;
+}
+.dps-table tbody tr:hover td {
+  background: var(--bg-secondary);
+}
+.dps-table tr.dps-selected td {
+  background: var(--accent-light);
+}
+.dps-table tr.dps-selected:hover td {
+  background: var(--accent-light);
+}
+.dps-sort-th {
+  cursor: pointer;
+  user-select: none;
+}
+.dps-sort-th:hover {
+  color: var(--accent);
+}
+.dps-check-col {
+  width: 28px;
+  text-align: center;
+}
+.dps-row-check {
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+.dps-accent-col {
+  color: var(--accent);
+}
+.dps-loading {
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* ===== 对比弹窗 ===== */
+.dps-compare-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+/* 头部：两张全称卡片，不再使用 A / B 徽章 */
+.dps-compare-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 10px;
+}
+.dps-compare-side {
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+}
+.dps-compare-side-name {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.dps-compare-side-sub {
+  margin-top: 3px;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.dps-compare-side-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 10px;
+}
+.dps-compare-side-num {
+  font-family: var(--font-code);
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+.dps-compare-side-unit {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.dps-compare-side-change {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 6px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+.dps-compare-side-base {
+  color: var(--text-muted);
+}
+.dps-compare-side-diff {
+  font-family: var(--font-code);
+  font-weight: 600;
+}
+.dps-compare-side-diff.is-up { color: var(--success); }
+.dps-compare-side-diff.is-down { color: var(--danger); }
+.dps-compare-change-tag {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  font-family: var(--font-code);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.dps-compare-change-tag.is-up { color: var(--success); background: var(--success-light); }
+.dps-compare-change-tag.is-down { color: var(--danger); background: var(--danger-light); }
+.dps-compare-vs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+/* 对照表：卡片外框 + 分组色带 + 数字居中，避免「裸表」观感 */
+.dps-compare-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+}
+.dps-compare-table {
+  width: 100%;
+  min-width: 680px;
+  border-collapse: collapse;
+  /* 固定列宽：数值列等宽，居中后不会因数字位数/色块长短显得参差 */
+  table-layout: fixed;
+}
+.dps-compare-table col.dps-compare-metric-col { width: 116px; }
+.dps-compare-table col.dps-compare-delta-col { width: 152px; }
+.dps-compare-table th,
+.dps-compare-table td {
+  padding: 7px 10px;
+  font-size: 0.76rem;
+  border-bottom: 1px solid var(--border-light);
+  white-space: nowrap;
+}
+.dps-compare-table tbody tr:last-child td { border-bottom: none; }
+.dps-compare-table th {
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-align: center;
+}
+.dps-compare-table td { text-align: center; }
+/* 通用 .calc-table th.num/td.num 是右对齐且优先级更高（双类名），
+   这里用同优先级规则覆盖；dps.css 最后导入，故生效 */
+.dps-compare-table th.num,
+.dps-compare-table td.num,
+.dps-compare-table thead th {
+  text-align: center;
+}
+/* 只有「指标」列靠左：第一行 rowspan 的指标头 + tbody 每行的指标名。
+   不能用 th:first-child 一刀切 —— 指标头占了 rowspan，第二行的第一个 th
+   其实是 A 组的第一个子表头，会被这条规则误伤成左对齐。 */
+.dps-compare-table .dps-compare-metric-head,
+.dps-compare-table tbody td:first-child { text-align: left; }
+.dps-compare-table .dps-compare-metric-head { vertical-align: bottom; }
+/* 数字统一等宽，居中后不会因位数不同而参差；原始列弱化、对比后列加重 */
+.dps-compare-table td.num {
+  font-family: var(--font-code);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+.dps-compare-table td.dps-compare-base { color: var(--text-muted); }
+.dps-compare-table td.dps-compare-after {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+/* 第一行组名：两组各有色带，结构对称 */
+.dps-compare-table .dps-compare-group-a,
+.dps-compare-table .dps-compare-group-b {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.dps-compare-table .dps-compare-group-a {
+  background: var(--accent-light);
+  color: var(--accent);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.dps-compare-table .dps-compare-group-b {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  box-shadow: inset 0 2px 0 var(--border);
+}
+/* 第二行子表头更淡更小，拉开层次；B 组用一条竖线贯穿到底 */
+.dps-compare-table thead tr:nth-child(2) th {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+}
+.dps-compare-table .dps-compare-col-b {
+  border-left: 2px solid var(--border);
+}
+/* 行节奏：斑马纹 + 悬停高亮 */
+.dps-compare-table tbody tr:nth-child(even) td { background: var(--bg-secondary); }
+.dps-compare-table tbody tr:hover td { background: var(--bg-hover); }
+/* 秒伤行：主题色底 + 左侧色条，与表头底色区分开 */
+.dps-compare-table tbody tr.dps-compare-accent td {
+  font-weight: 700;
+  background: var(--accent-light);
+  color: var(--text-primary);
+}
+.dps-compare-table tbody tr.dps-compare-accent td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.dps-compare-table tbody tr.dps-compare-accent:hover td { background: var(--accent-light); }
+/* 变化列：无变化淡「—」，有变化做成小色块 */
+.dps-compare-table td.dps-delta {
+  font-family: var(--font-code);
+  color: var(--text-muted);
+}
+.dps-compare-table td.dps-delta.is-none { color: var(--text-muted); }
+/* 只淡化「—」文字本身；若给 td 设 opacity 会把单元格底色一起变淡，斑马纹会断开 */
+.dps-delta-none { opacity: 0.45; }
+.dps-compare-table td.dps-delta.is-up { color: var(--success); }
+.dps-compare-table td.dps-delta.is-down { color: var(--danger); }
+.dps-delta-pill {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.dps-delta-pill.is-up { background: var(--success-light); color: var(--success); }
+.dps-delta-pill.is-down { background: var(--danger-light); color: var(--danger); }
+/* 减益明细：方向用全称，每条两行 */
+.dps-debuff-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 10px;
+}
+.dps-debuff-block {
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+}
+.dps-debuff-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
+.dps-debuff-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dps-debuff-row {
+  padding: 8px 0;
+  border-top: 1px dashed var(--border-light);
+}
+.dps-debuff-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+.dps-debuff-label {
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dps-debuff-tag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-light);
+  color: var(--accent);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+.dps-debuff-desc {
+  margin-top: 3px;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.dps-debuff-empty {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  padding: 6px 0;
+}
+/* 计算说明：短条目代替长段落 */
+.dps-compare-notes { margin-top: 0; }
+.dps-compare-note-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dps-compare-note > span:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.dps-compare-note {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+  font-size: 0.76rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.dps-compare-note-title {
+  flex: none;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* ===== 副手拳脚：可搜索下拉框 ===== */
+/* 全局常量网格沿用 .preset-grid 的 auto-fill 列宽，其余 4 项输入框宽度保持不变；
+   副手字段占 2 列，但内部输入框固定 210px，剩余列空间留白。
+   最长选项「大藏掌血印手（雪山寺）」11 个全角字符 ≈ 141px（0.8rem），
+   加输入框左右内边距 8 + 28（箭头）与边框 ≈ 179px，210px 留有余量；
+   下拉列表与输入框同宽，扣掉选项内边距和滚动条后仍能完整显示该文本。 */
+.dps-offhand-field {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  grid-column: span 2;
+}
+.dps-combo {
+  position: relative;
+  width: 210px;
+  max-width: 100%;
+}
+@media (max-width: 768px) {
+  .dps-offhand-field { grid-column: 1 / -1; }
+  .dps-combo { width: 100%; max-width: none; }
+}
+.dps-combo-input {
+  padding-right: 28px !important;
+}
+.dps-combo-caret {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+.dps-combo-caret:hover {
+  color: var(--accent);
+}
+/* 列表按视口定位：JS 写入 left/top/width（宽度严格等于输入框），避免被参数面板 overflow 裁掉 */
+.dps-combo-list {
+  z-index: 1000;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+.dps-combo-list.hidden {
+  display: none;
+}
+.dps-combo-option {
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dps-combo-option:hover,
+.dps-combo-option.is-active {
+  background: var(--bg-hover);
+}
+.dps-combo-option.is-selected {
+  color: var(--accent);
+  font-weight: 600;
+  background: var(--accent-light);
+}
+.dps-combo-empty {
+  padding: 10px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+/* 表头右侧：互备拳脚使用绑定副手（与显示NPC武学、神兵显示档位同一排） */
+.dps-combo-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+}
+.dps-combo-switch .calc-check {
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* 防守方被遗忘开关：沿用预设弹窗的 toggle 样式，仅补充间距与禁用态 */
+.dps-forgotten-toggle {
+  margin: 8px 0 6px;
+}
+.dps-forgotten-toggle > span {
+  line-height: 1.4;
+}
+.calc-field.is-forgotten {
+  opacity: 0.62;
+}
+.calc-field.is-forgotten label {
+  color: var(--text-muted);
+}
+
+/* 窄屏进一步压缩，尽量避免横向滚动；实在放不下时仍保留滚动兜底 */
+@media (max-width: 1200px) {
+  .dps-table th,
+  .dps-table td {
+    padding: 3px 4px;
+    font-size: 0.72rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .dps-compare-head {
+    grid-template-columns: 1fr;
+  }
+  .dps-compare-vs {
+    display: none;
+  }
+  .dps-table-wrap {
+    max-height: 60vh;
+  }
+}
+
+/* ===== 拳脚特性：五个分支配置表 ===== */
+.dps-qj-section {
+  margin: 14px 0 4px;
+}
+.dps-qj-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+}
+.dps-qj-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.dps-qj-table th,
+.dps-qj-table td {
+  padding: 4px 6px;
+  font-size: 0.74rem;
+  text-align: center;
+  border-bottom: 1px solid var(--border-light);
+}
+.dps-qj-table thead th {
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+.dps-qj-table tbody tr:last-child th,
+.dps-qj-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.dps-qj-table th.dps-qj-branch {
+  width: 52px;
+  background: var(--accent-light);
+  color: var(--accent);
+  font-weight: 700;
+}
+.dps-qj-table td.dps-qj-level-cell { width: 62px; }
+.dps-qj-table td.dps-qj-jq-cell { width: 84px; }
+.dps-qj-select,
+.dps-qj-jq {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 3px 5px;
+  font-size: 0.74rem;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+.dps-qj-select:focus,
+.dps-qj-jq:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.dps-qj-def-field select { min-width: 120px; }
+
+/* ===== 槽位特性下拉：收起态沿用 .dps-qj-select 外观，展开后悬停展示特性描述 ===== */
+.dps-qj-slot {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 24px;
+  padding-right: 3px;
+  cursor: pointer;
+  user-select: none;
+}
+.dps-qj-slot-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dps-qj-slot-caret {
+  flex: 0 0 auto;
+  font-size: 0.62rem;
+  line-height: 1;
+  color: var(--text-muted);
+}
+/* 列表按视口定位（JS 写入 left/top/width），避免被参数面板 overflow 裁掉 */
+.dps-qj-list {
+  z-index: 1100;
+  max-height: 240px;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+.dps-qj-list.hidden,
+.dps-qj-tooltip.hidden {
+  display: none;
+}
+.dps-qj-option {
+  padding: 5px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 0.76rem;
+  text-align: center;
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dps-qj-option:hover,
+.dps-qj-option.is-active {
+  background: var(--bg-hover);
+}
+.dps-qj-option.is-selected {
+  color: var(--accent);
+  font-weight: 600;
+  background: var(--accent-light);
+}
+.dps-qj-tooltip {
+  position: fixed;
+  z-index: 1200;
+  box-sizing: border-box;
+  width: 280px;
+  max-width: calc(100vw - 16px);
+  padding: 9px 11px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+.dps-qj-tip-title {
+  margin-bottom: 4px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.dps-qj-tip-text {
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+/* ===== 对比弹窗：恢复气血折算（蓝色，与升绿/降红/灰底数值区分） ===== */
+.dps-compare-heal-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+  font-size: 0.74rem;
+}
+.dps-compare-heal-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--info-light);
+  color: var(--info);
+  font-weight: 600;
+}
+.dps-compare-heal-value {
+  font-family: var(--font-code);
+  font-weight: 600;
+  color: var(--info);
+}
+
+/* ===== 双击行：计算详情弹窗 ===== */
+.dps-detail-modal { display: flex; flex-direction: column; gap: 12px; }
+.dps-detail-head {
+  padding: 12px 14px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+}
+.dps-detail-head-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; }
+.dps-detail-head-name { font-size: 1.05rem; font-weight: 700; color: var(--text-primary); }
+.dps-detail-head-sub { font-size: 0.76rem; color: var(--text-muted); }
+.dps-detail-head-dps {
+  display: flex; align-items: baseline; gap: 6px; margin: 8px 0;
+  font-family: var(--font-code);
+}
+.dps-detail-head-dps strong { font-size: 1.8rem; line-height: 1.1; color: var(--accent); }
+.dps-detail-head-dps span { font-size: 0.78rem; color: var(--text-muted); }
+.dps-detail-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dps-detail-chip {
+  display: flex; align-items: baseline; gap: 6px;
+  padding: 4px 9px; font-size: 0.76rem;
+  background: var(--bg-primary); border: 1px solid var(--border-light); border-radius: var(--radius-sm);
+}
+.dps-detail-chip span { color: var(--text-muted); }
+.dps-detail-chip strong { font-family: var(--font-code); color: var(--text-primary); }
+
+.dps-detail-sec {
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.dps-detail-sec-head {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px;
+  padding: 8px 11px; background: var(--bg-secondary); border-bottom: 1px solid var(--border-light);
+}
+.dps-detail-sec-head strong { font-size: 0.86rem; color: var(--text-primary); }
+.dps-detail-sec-sub { font-size: 0.72rem; color: var(--text-muted); }
+
+.dps-detail-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 8px; padding: 9px; }
+.dps-detail-step { padding: 8px 10px; border: 1px solid var(--border-light); border-radius: var(--radius-sm); }
+.dps-detail-step-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.dps-detail-step-label { font-size: 0.78rem; color: var(--text-secondary); }
+.dps-detail-step-val { font-family: var(--font-code); font-size: 0.92rem; color: var(--text-primary); }
+.dps-detail-formula { margin-top: 4px; font-size: 0.71rem; line-height: 1.5; color: var(--text-muted); }
+.dps-detail-fold { margin-top: 5px; font-size: 0.72rem; }
+.dps-detail-fold summary { cursor: pointer; color: var(--accent); }
+.dps-detail-expr {
+  margin-top: 4px; padding: 6px 8px;
+  font-family: var(--font-code); font-size: 0.7rem; line-height: 1.55;
+  background: var(--bg-secondary); border-radius: var(--radius-sm); color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.dps-detail-table-wrap { overflow-x: auto; }
+.dps-detail-table { width: 100%; border-collapse: collapse; font-size: 0.74rem; }
+.dps-detail-table th, .dps-detail-table td {
+  padding: 5px 9px; text-align: center; border-bottom: 1px solid var(--border-light);
+  color: var(--text-secondary); white-space: nowrap;
+}
+.dps-detail-table th { background: var(--bg-secondary); color: var(--text-muted); font-weight: 600; }
+.dps-detail-table tr:last-child td { border-bottom: none; }
+.dps-detail-table .dps-detail-name { text-align: left; color: var(--text-primary); font-weight: 600; }
+.dps-detail-empty { padding: 10px; text-align: center; font-size: 0.74rem; color: var(--text-muted); }
+.dps-detail-total {
+  display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  padding: 8px 11px; border-top: 1px solid var(--border-light);
+  font-size: 0.76rem; color: var(--text-secondary);
+}
+.dps-detail-total strong { font-family: var(--font-code); color: var(--accent); }
+.dps-detail-total-speed { border-top: 1px dashed var(--border-light); color: var(--text-muted); }
+.dps-detail-total-speed strong { color: var(--text-primary); }
+.dps-detail-param-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px; padding: 9px;
+}
+.dps-detail-param {
+  display: flex; justify-content: space-between; gap: 8px;
+  padding: 5px 8px; font-size: 0.73rem;
+  background: var(--bg-secondary); border-radius: var(--radius-sm);
+}
+.dps-detail-param span { color: var(--text-muted); }
+.dps-detail-param strong { font-family: var(--font-code); color: var(--text-primary); font-weight: 600; }
+
+@media (max-width: 768px) {
+  .dps-qj-table { min-width: 720px; }
+  .dps-detail-steps { grid-template-columns: 1fr; }
+}

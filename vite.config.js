@@ -26,6 +26,7 @@ export default defineConfig({
         equipment: resolve(__dirname, "equipment.html"),
         quanjiao: resolve(__dirname, "quanjiao.html"),
         pvp: resolve(__dirname, "pvp.html"),
+        dps: resolve(__dirname, "dps.html"),
       },
       output: {
         // 将共享的第三方依赖与公共模块提取到单独 chunk，优化缓存
@@ -39,6 +40,6 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    open: true,
+    open: false,
   },
 });

@@ -11,6 +11,25 @@ export function formatPercent(val) {
   return `${(Number(val) * 100).toFixed(2)}%`;
 }
 
+// 大数按中文单位显示：只用「亿 / 万」两档（「十万 / 百万 / 千万」不是自然的中文读法）。
+// 不足 1 万时直接显示原数。小数最多保留 digits 位，去掉尾部多余的 0。
+const CN_NUMBER_UNITS = [
+  [1e8, "亿"],
+  [1e4, "万"],
+];
+
+export function formatChineseNumber(value, digits = 2) {
+  if (!Number.isFinite(value)) return "—";
+  const sign = value < 0 ? "-" : "";
+  const abs = Math.abs(value);
+  // 不带千位分隔符：中文大数单位本身已足够表意，「1,280.24万」反而不自然。
+  const fmt = (n) => String(Number(n.toFixed(digits)));
+  for (const [unit, label] of CN_NUMBER_UNITS) {
+    if (abs >= unit) return `${sign}${fmt(abs / unit)}${label}`;
+  }
+  return `${sign}${fmt(abs)}`;
+}
+
 // 防抖
 export function debounce(fn, delay = 200) {
   let timer;

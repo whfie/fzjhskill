@@ -11,67 +11,77 @@ const THEME_OPTIONS = [
   { id: "jiandu", label: "简牍", short: "简", name: "简牍古卷" },
 ];
 
+const NAV_ITEMS = [
+  { id: "wuxue", label: "武学查询", short: "武学", href: "index.html" },
+  { id: "yinmai", label: "隐脉查询", short: "隐脉", href: "yinmai.html" },
+  { id: "shenbing", label: "神兵特性", short: "神兵", href: "shenbing.html" },
+  { id: "quanjiao", label: "拳脚特性", short: "拳脚", href: "quanjiao.html" },
+  { id: "equipment", label: "装备查询", short: "装备", href: "equipment.html" },
+  { id: "pvp", label: "攻速计算", short: "攻速", href: "pvp.html" },
+  // @TEMP-DPS-GATE 临时隐藏：验证通过后恢复 dps 菜单项，详见 DPS_GATE_README.md
+];
+
+function buildNavLink(item, currentPage, className) {
+  return el(
+    "a",
+    {
+      class: `${className} ${currentPage === item.id ? "active" : ""}`,
+      href: item.href,
+      "data-short": item.short,
+    },
+    item.label,
+  );
+}
+
 export async function initHeader(currentPage = "") {
   initTheme();
   const version = await getDataVersion().catch(() => "");
 
+  const menuPanel = el(
+    "div",
+    { class: "header-menu-panel", id: "headerMenuPanel" },
+    el(
+      "div",
+      { class: "header-menu-links" },
+      NAV_ITEMS.map((item) => buildNavLink(item, currentPage, "header-menu-link")),
+    ),
+  );
+
+  const menuButton = el("button", {
+    class: "icon-btn header-menu-btn",
+    type: "button",
+    title: "页面菜单",
+    "aria-label": "打开页面菜单",
+    "aria-expanded": "false",
+    "aria-controls": "headerMenuPanel",
+    html: "&#9776;",
+  });
+
+  const setMenuOpen = (open) => {
+    menuPanel.classList.toggle("open", open);
+    menuButton.setAttribute("aria-expanded", String(open));
+    menuButton.setAttribute("aria-label", open ? "关闭页面菜单" : "打开页面菜单");
+  };
+
+  menuButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setMenuOpen(!menuPanel.classList.contains("open"));
+  });
+  menuPanel.addEventListener("click", (event) => event.stopPropagation());
+  document.addEventListener("click", () => setMenuOpen(false));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") setMenuOpen(false);
+  });
+
   const header = el("header", { class: "app-header" }, [
     el("nav", { class: "header-nav" }, [
-      el(
-        "a",
-        {
-          class: `nav-link ${currentPage === "wuxue" ? "active" : ""}`,
-          href: "index.html",
-          "data-short": "武学",
-        },
-        "武学查询",
-      ),
-      el(
-        "a",
-        {
-          class: `nav-link ${currentPage === "yinmai" ? "active" : ""}`,
-          href: "yinmai.html",
-          "data-short": "隐脉",
-        },
-        "隐脉查询",
-      ),
-      el(
-        "a",
-        {
-          class: `nav-link ${currentPage === "shenbing" ? "active" : ""}`,
-          href: "shenbing.html",
-          "data-short": "神兵",
-        },
-        "神兵特性",
-      ),
-      el(
-        "a",
-        {
-          class: `nav-link ${currentPage === "quanjiao" ? "active" : ""}`,
-          href: "quanjiao.html",
-          "data-short": "拳脚",
-        },
-        "拳脚特性",
-      ),
-      el(
-        "a",
-        {
-          class: `nav-link ${currentPage === "equipment" ? "active" : ""}`,
-          href: "equipment.html",
-          "data-short": "装备",
-        },
-        "装备查询",
-      ),
-      el(
-        "a",
-        {
-          class: `nav-link ${currentPage === "pvp" ? "active" : ""}`,
-          href: "pvp.html",
-          "data-short": "攻速",
-        },
-        "攻速计算",
-      ),
+      NAV_ITEMS.map((item) => buildNavLink(item, currentPage, "nav-link")),
     ]),
+    el(
+      "span",
+      { class: "header-mobile-title" },
+      NAV_ITEMS.find((item) => item.id === currentPage)?.label || "放置江湖",
+    ),
     el("div", { class: "header-actions" }, [
       buildThemeSwitcher(),
       el("button", {
@@ -84,6 +94,8 @@ export async function initHeader(currentPage = "") {
         ? [el("span", { class: "data-date hidden", id: "dataDate" }, version)]
         : []),
     ]),
+    menuButton,
+    menuPanel,
   ]);
 
   document.body.insertBefore(header, document.body.firstChild);
