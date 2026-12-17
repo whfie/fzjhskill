@@ -1,7 +1,11 @@
 // 武学详情弹窗 - 拆分为独立弹窗：基础属性 / 单个主动技能 / 被动技能表格
 import { el } from "../utils/dom.js";
 import { Modal } from "./Modal.js";
-import { getMethodCN } from "../data/mappings.js";
+import {
+  getMethodCN,
+  getEffectTypeName,
+  getAtkDamageClassName,
+} from "../data/mappings.js";
 import {
   collectConditions,
   getBookLearnText,
@@ -48,9 +52,10 @@ function refreshProficiencyReqs(container, potEfficiency, wuxing) {
     }
     node.style.display = "";
     const valEl = node.querySelector(".prof-req-val");
-    const wuxEl = node.querySelector(".prof-req-wuxing");
     if (valEl) valEl.textContent = req.toLocaleString();
-    if (wuxEl) wuxEl.textContent = String(wuxing);
+  });
+  container.querySelectorAll(".prof-req-wuxing").forEach((node) => {
+    node.textContent = String(wuxing);
   });
 }
 
@@ -134,37 +139,126 @@ export function findActiveSkills(skillId, activeSkillData) {
   return groups;
 }
 
-// 创建效果链接 HTML
-function createEffectLinksHtml(effectsStr, cost) {
-  if (!effectsStr) return "";
-  const effects = parseEffects(effectsStr);
-  return effects
-    .map((eff) => {
-      const costAttr = cost !== undefined ? ` data-cost="${cost}"` : "";
-      return `{<span class="effect-link" data-effect-id="${eff.id}" data-z="${eff.z}"${costAttr}>"${eff.id}"</span>${eff.z ? "," + eff.z : ""}}`;
-    })
-    .join(";");
+// 解析效果定义，获取名称 / 效果类型 / 伤害类型（无 name 时回退 type，仍无则回退原始 ID）
+function resolveEffectMeta(effectId, activeSkillData) {
+  const def = activeSkillData?.Effect?.[effectId];
+  if (!def) return { name: effectId };
+  return {
+    name: def.name || def.type || effectId,
+    effectTypeName: getEffectTypeName(def.effectType),
+    damageTypeName: def.activeZhaoAtkDamageClass
+      ? getAtkDamageClassName(def.activeZhaoAtkDamageClass)
+      : null,
+  };
 }
 
-// 查找入场效果链接
-function getEnterEffectLinks(activeSkillData, activeLevelId) {
-  if (!activeSkillData?.enterEffect) return "";
-  const links = [];
+// 指标胶囊：各重指标条与效果条目共用
+function createMetricChip(label, value) {
+  return el("span", { class: "metric-chip" }, [
+    el("span", { class: "metric-chip-label" }, label),
+    el("span", { class: "metric-chip-value" }, value),
+  ]);
+}
+
+// 生效概率：truerate 存在时展示；truerate 为 "z3" 时取效果参数第 4 个数字（z3）
+function resolveEffectProbability(effectDef, zValues) {
+  if (!effectDef || !("truerate" in effectDef)) return null;
+  const raw = effectDef.truerate;
+  let value = null;
+  if (typeof raw === "number") {
+    value = raw;
+  } else if (typeof raw === "string") {
+    const text = raw.trim();
+    if (text === "z3") value = parseFloat(zValues[2]);
+    else if (text !== "" && Number.isFinite(Number(text))) value = Number(text);
+  }
+  if (value == null || !Number.isFinite(value)) return null;
+  return `${Number(value.toFixed(2))}%`;
+}
+
+// 单个效果行：名称（可点击查看详情）+ 效果类型 + 伤害类型 + 系数 / 持续时间 / 概率
+function createEffectItem(effect, activeSkillData, cost) {
+  const meta = resolveEffectMeta(effect.id, activeSkillData);
+  const zValues = (effect.z || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s !== "");
+  const metrics = [];
+  if (zValues[0] !== undefined)
+    metrics.push(createMetricChip("系数", zValues[0]));
+  if (zValues[1] !== undefined)
+    metrics.push(createMetricChip("持续时间", zValues[1]));
+  const probability = resolveEffectProbability(
+    activeSkillData?.Effect?.[effect.id],
+    zValues,
+  );
+  if (probability !== null) {
+    metrics.push(createMetricChip("概率", probability));
+  }
+
+  const dataset = { effectId: effect.id };
+  if (effect.z) dataset.z = effect.z;
+  if (cost !== undefined) dataset.cost = String(cost);
+  const nameEl = el(
+    "span",
+    {
+      class: "effect-link effect-item-name",
+      title: "点击查看效果详情",
+      dataset,
+    },
+    meta.name,
+  );
+
+  // 指标胶囊紧跟名称，类型徽章排在后面
+  const mainChildren = [nameEl, ...metrics];
+  if (meta.effectTypeName !== undefined) {
+    mainChildren.push(
+      el("span", { class: "badge badge-effect-type" }, meta.effectTypeName),
+    );
+  }
+  if (meta.damageTypeName) {
+    mainChildren.push(
+      el("span", { class: "badge badge-damage-type" }, meta.damageTypeName),
+    );
+  }
+
+  return el("div", { class: "effect-item" }, [
+    el("div", { class: "effect-item-main" }, mainChildren),
+  ]);
+}
+
+// 效果区块：标题 + 每项效果单独一行
+function createEffectBlock(label, effects, activeSkillData, cost) {
+  if (!effects.length) return null;
+  return el("div", { class: "effect-block" }, [
+    el("div", { class: "effect-block-title" }, label),
+    el(
+      "div",
+      { class: "effect-list" },
+      effects.map((eff) => createEffectItem(eff, activeSkillData, cost)),
+    ),
+  ]);
+}
+
+// 查找入场效果字符串
+function getEnterEffectStrings(activeSkillData, activeLevelId) {
+  if (!activeSkillData?.enterEffect) return [];
+  const list = [];
   for (const [key, entry] of Object.entries(activeSkillData.enterEffect)) {
     if (
       (entry.id === activeLevelId || key === activeLevelId) &&
       entry.effectId
     ) {
-      links.push(createEffectLinksHtml(entry.effectId));
+      list.push(entry.effectId);
     }
   }
-  return links.join(" ");
+  return list;
 }
 
-// 查找被动效果链接
-function getPassiveEffectLinks(activeSkillData, activeLevelId) {
-  if (!activeSkillData?.passiveEffect) return "";
-  const links = [];
+// 查找被动效果字符串
+function getPassiveEffectStrings(activeSkillData, activeLevelId) {
+  if (!activeSkillData?.passiveEffect) return [];
+  const list = [];
   for (const [key, entry] of Object.entries(activeSkillData.passiveEffect)) {
     if (
       (entry.skillId === activeLevelId ||
@@ -172,10 +266,10 @@ function getPassiveEffectLinks(activeSkillData, activeLevelId) {
         key === activeLevelId) &&
       entry.effectId
     ) {
-      links.push(createEffectLinksHtml(entry.effectId));
+      list.push(entry.effectId);
     }
   }
-  return links.join(" ");
+  return list;
 }
 
 // 渲染条件卡片
@@ -442,106 +536,111 @@ function renderActiveSkillGroup(
 
     // 各重数差异（仅多重时展示“差异”表头与折叠切换，单重直接展示效果行）
     const levelSection = el("div", { class: "level-diff-section" });
+    const wuxing = getWuxing();
+    // 悟性入口：多重时放在标题栏统一展示，单重时放在该重指标条末尾
+    const wuxingEntry =
+      potEfficiency > 0
+        ? el("span", { class: "wuxing-entry" }, [
+            "悟性",
+            el("span", { class: "prof-req-wuxing" }, String(wuxing)),
+            el("span", { class: "prof-req-edit" }, "修改"),
+          ])
+        : null;
+
     if (isMulti) {
+      const toggle = el("span", { class: "level-diff-toggle" }, "展开 ▾");
+      toggle.addEventListener("click", () => {
+        const expanded = toggle.dataset.expanded === "true";
+        levelSection.querySelectorAll(".level-row").forEach((row) => {
+          if (parseInt(row.dataset.level, 10) <= 8) {
+            row.classList.toggle("is-collapsed", expanded);
+          }
+        });
+        toggle.dataset.expanded = String(!expanded);
+        toggle.textContent = expanded ? "展开 ▾" : "收起 ▴";
+      });
       levelSection.appendChild(
         el("div", { class: "level-diff-header" }, [
-          el(
-            "span",
-            {
-              class: "text-sm",
-              style: { fontWeight: "600", color: "var(--text-secondary)" },
-            },
-            "各重数差异",
-          ),
-          el(
-            "span",
-            {
-              class: "level-diff-toggle",
-              onclick: (e) => {
-                const expanded = e.target.dataset.expanded === "true";
-                levelSection.querySelectorAll(".level-row").forEach((row) => {
-                  const level = parseInt(row.dataset.level);
-                  if (level <= 8) row.style.display = expanded ? "none" : "flex";
-                });
-                e.target.dataset.expanded = !expanded;
-                e.target.textContent = expanded ? "展开 ▾" : "收起 ▴";
-              },
-            },
-            "展开 ▾",
-          ),
+          el("span", { class: "level-diff-title" }, "各重数差异"),
+          el("div", { class: "level-diff-actions" }, [wuxingEntry, toggle]),
         ]),
       );
     }
 
     allActives.forEach((skill, index) => {
       if (index > 9) return;
-      const parts = [];
-      const fieldLabel = { desc: "描述", pvpcd: "PVP冷却", cost: "内力消耗" };
-      Object.entries(skill.data)
-        .filter(([key]) => ["desc", "pvpcd", "cost", "effects"].includes(key))
-        .forEach(([key, value]) => {
-          if (key === "effects") {
-            parts.push(
-              el("div", {}, [
-                el("span", { class: "text-muted text-xs" }, "主动效果 "),
-                el("span", {
-                  html: createEffectLinksHtml(value, skill.data.cost),
-                }),
-              ]),
-            );
-            const enterLinks = getEnterEffectLinks(activeSkillData, skill.id);
-            const passiveLinks = getPassiveEffectLinks(
-              activeSkillData,
-              skill.id,
-            );
-            if (enterLinks)
-              parts.push(
-                el("div", {}, [
-                  el("span", { class: "text-muted text-xs" }, "入场效果 "),
-                  el("span", { html: enterLinks }),
-                ]),
-              );
-            if (passiveLinks)
-              parts.push(
-                el("div", {}, [
-                  el("span", { class: "text-muted text-xs" }, "被动效果 "),
-                  el("span", { html: passiveLinks }),
-                ]),
-              );
-          } else {
-            parts.push(
-              el("div", {}, [
-                el(
-                  "span",
-                  { class: "text-muted text-xs" },
-                  `${fieldLabel[key] || key} `,
-                ),
-                String(value),
-              ]),
-            );
-          }
-        });
 
+      // 指标条：内力消耗 / PVP冷却 / 熟练度要求
+      const metrics = [];
+      if (skill.data.cost != null) {
+        metrics.push(createMetricChip("内力消耗", String(skill.data.cost)));
+      }
+      if (skill.data.pvpcd != null) {
+        metrics.push(createMetricChip("PVP冷却", String(skill.data.pvpcd)));
+      }
       // 熟练度要求：3000 × 重数³ / 悟性加成后的转化率
-      const wuxing = getWuxing();
       const req = calcProficiencyReq(skill.level, potEfficiency, wuxing);
       if (req != null) {
-        parts.push(
+        metrics.push(
           el(
-            "div",
-            { class: "proficiency-req", dataset: { level: skill.level } },
+            "span",
+            {
+              class: "metric-chip proficiency-req",
+              dataset: { level: skill.level },
+            },
             [
-              el("span", { class: "text-muted text-xs" }, "熟练度要求："),
-              el("span", { class: "prof-req-val" }, req.toLocaleString()),
-              "（",
-              el("span", { class: "prof-req-wuxing" }, String(wuxing)),
-              "悟性，",
-              el("span", { class: "prof-req-edit" }, "点击修改"),
-              "）",
+              el("span", { class: "metric-chip-label" }, "熟练度要求"),
+              el(
+                "span",
+                { class: "metric-chip-value prof-req-val" },
+                req.toLocaleString(),
+              ),
             ],
           ),
         );
       }
+      if (!isMulti) metrics.push(wuxingEntry);
+
+      // 内容：描述 + 主动 / 入场 / 被动效果
+      const parts = [];
+      if (skill.data.desc != null) {
+        parts.push(
+          el("div", { class: "level-desc" }, [
+            el("span", { class: "level-desc-label" }, "描述"),
+            String(skill.data.desc),
+          ]),
+        );
+      }
+
+      const activeBlock = createEffectBlock(
+        "主动效果",
+        parseEffects(skill.data.effects),
+        activeSkillData,
+        skill.data.cost,
+      );
+      if (activeBlock) parts.push(activeBlock);
+
+      const enterEffects = getEnterEffectStrings(
+        activeSkillData,
+        skill.id,
+      ).flatMap((s) => parseEffects(s));
+      const enterBlock = createEffectBlock(
+        "入场效果",
+        enterEffects,
+        activeSkillData,
+      );
+      if (enterBlock) parts.push(enterBlock);
+
+      const passiveEffects = getPassiveEffectStrings(
+        activeSkillData,
+        skill.id,
+      ).flatMap((s) => parseEffects(s));
+      const passiveBlock = createEffectBlock(
+        "被动效果",
+        passiveEffects,
+        activeSkillData,
+      );
+      if (passiveBlock) parts.push(passiveBlock);
 
       // 单重时不默认隐藏第 1 重（多重时仍默认隐藏前 8 重）
       const isHidden = isMulti && index < 8;
@@ -549,12 +648,14 @@ function renderActiveSkillGroup(
         el(
           "div",
           {
-            class: "level-row",
+            class: isHidden ? "level-row is-collapsed" : "level-row",
             "data-level": index + 1,
-            style: { display: isHidden ? "none" : "flex" },
           },
           [
-            el("span", { class: "level-label" }, `第${skill.level}重`),
+            el("div", { class: "level-head" }, [
+              el("span", { class: "level-label" }, `第${skill.level}重`),
+              el("div", { class: "metric-bar" }, metrics),
+            ]),
             el("div", { class: "level-content" }, parts),
           ],
         ),
@@ -564,7 +665,7 @@ function renderActiveSkillGroup(
     groupEl.appendChild(levelSection);
   }
 
-  // 点击「点击修改」打开悟性输入弹窗，保存后刷新当前弹窗内所有熟练度要求展示
+  // 点击悟性「修改」打开悟性输入弹窗，保存后刷新当前弹窗内所有熟练度要求展示
   groupEl.addEventListener("click", (e) => {
     if (!e.target.closest(".prof-req-edit")) return;
     const wuxing = getWuxing();

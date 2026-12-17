@@ -10,6 +10,10 @@ function fmt(value, col, row) {
   if (value == null || value === "") return "—";
   if (col.type === "text") return String(value);
   if (!Number.isFinite(value)) return "—";
+  // 耗内速度：括号里显示该行当前加力值（平衡后会是虚拟加力值）
+  if (col.key === "neiliSpeed" && Number.isFinite(row?.powerValue)) {
+    return `${value.toLocaleString("zh-CN", { minimumFractionDigits: 0, maximumFractionDigits: col.digits ?? 0 })}（${Math.round(row.powerValue)}）`;
+  }
   switch (col.type) {
     case "framesRtt": {
       const df = row?.rttFrames ?? 0;
@@ -118,6 +122,28 @@ function headCard(row, result, healDps = 0, healSources = []) {
 }
 
 function detailList(title, subtitle, details) {
+  const nf = (v, digits = 4) => Number.isFinite(v)
+    ? Number(Number(v).toFixed(digits)).toLocaleString("en-US", { maximumFractionDigits: digits })
+    : "—";
+  const pf = (v, digits = 2) => Number.isFinite(v) ? `${nf(v * 100, digits)}%` : "—";
+  const stunCalcOf = (d) => {
+    const p = d.stunParts;
+    if (d.kind !== "stun" || !p) return null;
+    const sources = (d.stunSources || []).join("；");
+    return el("details", { class: "dps-debuff-calc-fold" }, [
+      el("summary", {}, "展开影响因素与计算方法"),
+      el("div", { class: "dps-debuff-calc" }, [
+        `影响因素：合并触发 ${pf(p.p)}（${sources || "—"}） · 持续 ${nf(p.D, 2)}s`,
+      `施加方：回体速度 ${nf(p.AAa)} · 有效体力消耗 ${nf(p.effLa)} · 命中率 ${pf(p.hitA)}`,
+      `对方：回体速度 ${nf(p.AAb)} · 单次消耗体力 L=${nf(p.Lb)}`,
+      `λ = 触发概率 × (施加方回体 ÷ 有效体力消耗) × 命中率 = ${nf(p.p)} × (${nf(p.AAa)} ÷ ${nf(p.effLa)}) × ${nf(p.hitA)} = ${nf(p.lambda, 6)}`,
+      `E = 100 − L/2 = 100 − ${nf(p.Lb)} / 2 = ${nf(p.Eclear)}`,
+      `停手率 = 1 − exp(−λ × D) = 1 − exp(−${nf(p.lambda, 6)} × ${nf(p.D, 2)}) = ${pf(p.stopRate)}`,
+      `清空率 = λ × E ÷ 对方回体 = ${nf(p.lambda, 6)} × ${nf(p.Eclear)} ÷ ${nf(p.AAb)} = ${pf(p.clearRate)}`,
+        `等效降攻速 = 停手率 + 清空率 = ${pf(p.stopRate)} + ${pf(p.clearRate)} = ${pf(p.rate)}`,
+      ].join("\n")),
+    ]);
+  };
   const rows = details.length
     ? details.map((d) => {
         const labelText = d.label || d.name || "减益";
@@ -139,6 +165,7 @@ function detailList(title, subtitle, details) {
             el("span", { class: "dps-debuff-tag" }, tag),
           ]),
           el("div", { class: "dps-debuff-desc" }, desc),
+          stunCalcOf(d),
         ]);
       })
     : [el("div", { class: "dps-debuff-empty" }, "该行没有降低对方输出的特性")];

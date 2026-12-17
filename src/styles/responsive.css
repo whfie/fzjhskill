@@ -239,6 +239,15 @@
     min-width: 0;
   }
 
+  /* 主动技能弹窗：窄屏时描述标签置于正文上方，正文占满宽度 */
+  .level-desc {
+    display: block;
+  }
+  .level-desc-label {
+    display: block;
+    margin-bottom: 2px;
+  }
+
   /* 玄络列表项 */
   .link-item-header {
     flex-direction: column;

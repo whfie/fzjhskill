@@ -1,8 +1,17 @@
 // 神兵特性卡片组件
 import { el } from '../utils/dom.js';
-import { getConditionTypeName } from '../data/mappings.js';
+import { getConditionTypeName, getSpecialNumberName } from '../data/mappings.js';
 
-export function createWeaponSpecialCard(id, special, onAction) {
+// 特性效果展示名：conditiontype=0 取属性中文名，其余取 Effect 的 name（无 name 回退 type），最后回退原始 ID
+function getSpecialEffectName(special, activeSkillData) {
+  const raw = special.specialnumber;
+  if (raw == null) return '';
+  if (special.conditiontype === 0) return String(getSpecialNumberName(raw));
+  const def = activeSkillData?.Effect?.[raw];
+  return def?.name || def?.type || String(raw);
+}
+
+export function createWeaponSpecialCard(id, special, onAction, activeSkillData) {
   const card = el('div', { class: 'skill-card fade-in', style: { cursor: 'pointer' } });
 
   // 点击卡片任意区域触发效果弹窗（子元素的 stopPropagation 会阻止冲突）
@@ -97,7 +106,7 @@ export function createWeaponSpecialCard(id, special, onAction) {
             onAction('effect', id, special);
           },
         },
-        String(special.specialnumber ?? ''),
+        getSpecialEffectName(special, activeSkillData),
       ),
     ]),
   );

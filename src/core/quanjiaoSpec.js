@@ -204,9 +204,11 @@ export function buildQuanJiaoSpecMap({ config, catalog, activeZhaoData, ctx }) {
       if (arg1 === "qi" && target === "目标") {
         if (isDotDamageEffect(eff)) {
           // 持续类伤害（流血）：不吃任何伤害加成，单独加在总伤之外
+          const sourceId = `${b.key}-${slot}::${code}::${spec.allSpecs.length}`;
           spec.addDotDam += prob * magnitude;
-          spec.dotSources.push({ name: label, code, probability: prob, magnitude, duration });
+          spec.dotSources.push({ sourceId, name: label, code, probability: prob, magnitude, duration });
           record("持续伤害", magnitude, { probability: prob, duration, effect: prob * magnitude, note: "乘区外，不吃任何伤害加成" });
+          spec.allSpecs[spec.allSpecs.length - 1].id = sourceId;
           spec.specialLabels.push(`${label} 持续伤害 ${(prob * magnitude).toFixed(1)}`);
         } else {
           // 即时附伤：与神兵附伤同通道，触发概率 × 效果值，随最终伤害乘区一起放大
@@ -235,8 +237,21 @@ export function buildQuanJiaoSpecMap({ config, catalog, activeZhaoData, ctx }) {
         });
         record("晕迷", 0, { probability: prob, duration: effDuration, note: "合并概率后算等效降攻速" });
         spec.allSpecs[spec.allSpecs.length - 1].id = sourceId;
-      } else if (arg1 === "定身" || arg1 === "截脉" || arg1 === "内省" || arg1 === "neili") {
-        // 定身 / 截脉按现口径不计算；回内力与内省按确认不计入恢复气血
+      } else if (arg1 === "内省" || arg1 === "neili") {
+        // 影响耗内速度：内省按节省比例×泊松覆盖率；回内按回内量×命中率（在 calcRow 折算）
+        const sourceId = `${b.key}-${slot}::${code}::${spec.allSpecs.length}`;
+        const kind = arg1 === "内省" ? "save" : "restore";
+        spec.neiliSources.push({
+          sourceId, code, kind, name: label,
+          probability: prob, duration: duration || 4, magnitude,
+        });
+        record(kind === "save" ? "节省内力" : "回复内力", magnitude, {
+          probability: prob, duration: duration || 4,
+          note: "折算到耗内速度",
+        });
+        spec.allSpecs[spec.allSpecs.length - 1].id = sourceId;
+      } else if (arg1 === "定身" || arg1 === "截脉") {
+        // 定身 / 截脉按现口径不计算；内省 / 回内已单独计入耗内速度
         record("不参与计算", magnitude, { probability: prob, duration, used: false, note: "按确认不参与计算" });
       } else if (arg1 === "qiAtkFactor" && target === "自己") {
         // 提升自身气血攻击能力：与降防、左右互搏同属一个乘区，按覆盖率折算后加算

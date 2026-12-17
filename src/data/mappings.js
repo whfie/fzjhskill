@@ -297,6 +297,19 @@ export function getWeaponType(id) {
   return WEAPON_TYPES[id] || id;
 }
 
+// 武学类型 methods ID → 神兵类型 key 前缀。
+// 用于 weapontype=0 时按 methods 展开该分类下的全部神兵（类似一刀流补丁）。
+export const METHOD_WEAPON_PREFIXES = Object.freeze({
+  5: "jianfa",   // 剑法
+  6: "daofa",    // 刀法
+  7: "gunfa",    // 棍法
+  8: "anqi",     // 暗器
+  9: "bianfa",   // 鞭法
+  10: "shuangchi", // 双持
+  11: "qinfa",   // 乐器
+});
+
+
 // 角色属性 ID → 中文名
 export const ATTR_NAMES = {
   age: "年龄",
@@ -720,6 +733,7 @@ export const SPECIAL_NUMBER_NAMES = {
   DODGE: "增加闪避力",
   DAMAGE: "增加神兵伤害力",
   PARRY: "增加招架力",
+  DDDF1: "避免击飞打断",
 };
 
 export function getSpecialNumberName(sn) {

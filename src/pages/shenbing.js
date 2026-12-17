@@ -208,7 +208,9 @@ function refreshList(seq) {
         matchesWSFilters(special, searchText)
       ) {
         filteredCount++;
-        cards.push(createWeaponSpecialCard(id, special, handleCardAction));
+        cards.push(
+          createWeaponSpecialCard(id, special, handleCardAction, activeSkillData),
+        );
       }
     });
 

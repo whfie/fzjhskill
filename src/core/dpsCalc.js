@@ -35,7 +35,9 @@ import {
   isDotDamageEffect,
   FIXED_GLOBALS,
 } from "../data/dpsConstants.js";
-import { getWeaponType, getElementName } from "../data/mappings.js";
+import {
+  getWeaponType, getElementName, WEAPON_TYPES, METHOD_WEAPON_PREFIXES,
+} from "../data/mappings.js";
 
 /* ==================== 公式求值 ==================== */
 
@@ -208,6 +210,7 @@ export function deriveContext(atk, def, globals, opts = {}) {
     meridianDam: atk.meridianDam,
     baseWeaponDamage: globals.baseWeaponDamage,
     partFactorBase: globals.partFactor,
+    weights: { ...WEIGHT, ...(globals.weights || {}) },
     // 供按神兵求特性公式时覆盖 wdamage / dam
     atk,
     def,
@@ -306,11 +309,13 @@ export function buildWeaponSpecMap(weaponSpecialsData, activeZhaoData, ctx) {
         record("恢复气血", magnitude, { probability: prob, duration, effect: prob * magnitude, note: "仅对比弹窗折算秒伤" });
       } else if (isDotDamageEffect(eff)) {
         // 持续类伤害（流血）：不吃最终伤害乘区 / 隐脉等任何伤害加成，单独加在总伤之外
+        const sourceId = `${name}::${code}::${spec.allSpecs.length}`;
         spec.addDotDam += prob * magnitude;
         spec.dotSources.push({
-          name: sp.name || code, code, probability: prob, magnitude, duration,
+          sourceId, name: sp.name || code, code, probability: prob, magnitude, duration,
         });
         record("持续伤害", magnitude, { probability: prob, duration, effect: prob * magnitude, note: "乘区外，不吃任何伤害加成" });
+        spec.allSpecs[spec.allSpecs.length - 1].id = sourceId;
         spec.specialLabels.push(`${sp.name || code} 持续伤害 ${(prob * magnitude).toFixed(1)}`);
       } else if (DAMAGE_EFFECT_CODES.includes(code)) {
         // 附伤（Q 列）：打桩口径按触发概率折算期望，随最终伤害乘区一起放大
@@ -334,6 +339,19 @@ export function buildWeaponSpecMap(weaponSpecialsData, activeZhaoData, ctx) {
           arg1, duration: effDuration, probability: prob, magnitude: 0, signed: 0,
         });
         record("晕迷", 0, { probability: prob, duration: effDuration, note: "合并概率后算等效降攻速" });
+        spec.allSpecs[spec.allSpecs.length - 1].id = sourceId;
+      } else if (arg1 === "内省" || arg1 === "neili") {
+        // 影响耗内速度：内省按节省比例×泊松覆盖率；回内按回内量×命中率（在 calcRow 折算）
+        const sourceId = `${name}::${code}::${spec.allSpecs.length}`;
+        const kind = arg1 === "内省" ? "save" : "restore";
+        spec.neiliSources.push({
+          sourceId, code, kind, name: sp.name || code,
+          probability: prob, duration: duration || 4, magnitude,
+        });
+        record(kind === "save" ? "节省内力" : "回复内力", magnitude, {
+          probability: prob, duration: duration || 4,
+          note: sp.specialdsc || "折算到耗内速度",
+        });
         spec.allSpecs[spec.allSpecs.length - 1].id = sourceId;
       } else if (IGNORED_DEBUFF_CODES.includes(code)) {
         // 截脉 / 定身：按确认不参与计算，但仍在详情里列出并标明数值
@@ -403,7 +421,7 @@ export function mergeSpecs(a, b, ctx) {
   out.finalAtkFactor = num(a.finalAtkFactor) + num(b.finalAtkFactor);
   out.healPerHit = num(a.healPerHit) + num(b.healPerHit);
   out.weaponDamage = Math.max(num(a.weaponDamage), num(b.weaponDamage));
-  for (const key of ["debuffs", "speedSources", "multSources", "dotSources", "specialLabels", "healSources"]) {
+  for (const key of ["debuffs", "speedSources", "multSources", "dotSources", "neiliSources", "specialLabels", "healSources"]) {
     out[key] = [...(a[key] || []), ...(b[key] || [])];
   }
   // 主副手可能选到同一分支的同一槽特性，来源标注主/副手以免详情里看起来是重复行
@@ -431,6 +449,8 @@ export function emptySpec(ctx, weaponBase = ctx.baseWeaponDamage) {
     speedSources: [],
     multSources: [],
     dotSources: [],
+    // 影响耗内速度的特性：内省（节省比例 × 泊松覆盖率）/ 回内（回内量 × 命中率）
+    neiliSources: [],
     // 全部配置的神兵 / 拳脚特性（含未参与计算的），供计算详情弹窗完整列出
     allSpecs: [],
     specialLabels: [],
@@ -461,9 +481,13 @@ export function computeCoverage(spec, probe) {
   for (const d of spec.debuffs) byCode[d.code] = uOf(d);
   const speed = {};
   for (const s of spec.speedSources || []) speed[s.code] = uOf(s);
+  // 持续伤害按状态覆盖率折算（用户确认口径：效果值 × 迭代后覆盖率 × 触发概率）
+  const dot = (spec.dotSources || []).map((s) => uOf(s));
+  // 内省按泊松覆盖率折算；回内不走覆盖率（在 calcRow 里按命中率折算）
+  const neili = (spec.neiliSources || []).map((s) => (s.kind === "save" ? uOf(s) : 1));
   // 乘区来源可能有多个同名 code（主手 / 副手分支），按数组下标逐条保留覆盖率
   const mult = (spec.multSources || []).map((s) => uOf(s));
-  return { f, hit, byCode, speed, mult };
+  return { f, hit, byCode, speed, dot, neili, mult };
 }
 
 /**
@@ -477,6 +501,9 @@ export function computeCoverage(spec, probe) {
 export function applyCoverage(spec, cov) {
   const out = {
     ...spec,
+    // allSpecs 必须逐条克隆：同一个神兵 spec 会被多行武学共用，
+    // 直接改原对象会让详情里显示「最后一行」的覆盖率。
+    allSpecs: (spec.allSpecs || []).map((s) => ({ ...s })),
     debuffs: spec.debuffs.map((d) => ({
       ...d,
       magnitude: d.magnitude * (cov.byCode[d.code] ?? 1),
@@ -492,6 +519,23 @@ export function applyCoverage(spec, cov) {
     }));
     out.speedInc = out.speedSources.reduce((sum, s) => sum + s.effectiveMagnitude, 0);
   }
+  if (spec.dotSources?.length) {
+    out.dotSources = spec.dotSources.map((s, i) => ({
+      ...s,
+      coverage: cov.dot[i] ?? 1,
+      // 用户确认口径：仅持续伤害额外再乘触发概率（覆盖率本身已含概率，按确认保留）
+      effectiveMagnitude:
+        num(s.magnitude) * (cov.dot[i] ?? 1) * clamp(num(s.probability), 0, 1),
+    }));
+    out.addDotDam = out.dotSources.reduce((sum, s) => sum + s.effectiveMagnitude, 0);
+  }
+  if (spec.neiliSources?.length) {
+    out.neiliSources = spec.neiliSources.map((s, i) => ({
+      ...s,
+      coverage: cov.neili[i] ?? 1,
+      effectiveMagnitude: num(s.magnitude) * (cov.neili[i] ?? 1),
+    }));
+  }
   if (spec.multSources?.length) {
     out.multSources = spec.multSources.map((s, i) => ({
       ...s,
@@ -503,7 +547,7 @@ export function applyCoverage(spec, cov) {
   // 把逐条折算后的覆盖率 / 贡献回填到「全部特性」留档，详情弹窗据此展示，避免重复行
   if (out.allSpecs?.length) {
     const folded = new Map();
-    for (const key of ["debuffs", "speedSources", "multSources"]) {
+    for (const key of ["debuffs", "speedSources", "dotSources", "neiliSources", "multSources"]) {
       // 用已折算的 out 副本，raw spec 上没有 coverage / effectiveMagnitude
       for (const s of out[key] || []) if (s.sourceId) folded.set(s.sourceId, s);
     }
@@ -513,9 +557,9 @@ export function applyCoverage(spec, cov) {
         if (s.coverage != null) a.coverage = s.coverage;
         if (s.effectiveMagnitude != null) a.effect = s.effectiveMagnitude;
       }
-      // 未进入计算的特性（内省 / 截脉 / 忽略项等）也按同一泊松模型显示覆盖率，
-      // 折算后贡献按「效果值 × 覆盖率」给出，便于统一对照
-      if (Number(a.ct) !== 0 && a.coverage == null) {
+      // 覆盖率用本轮最终攻速重算，不能沿用上一轮写进 allSpecs 的旧值：
+      // 加速特性会迭代抬高出招频率，持续伤害 / 恢复气血 / 忽略项都要吃到这个结果。
+      if (Number(a.ct) !== 0) {
         const lam = clamp(num(a.probability), 0, 1) * cov.f * cov.hit;
         const D = Math.max(0, num(a.duration) || 4);
         a.coverage = clamp(1 - Math.exp(-lam * D), 0, 1);
@@ -601,7 +645,20 @@ export function getWeaponsForSkill(id, skill) {
   }
   const wt = skill?.weapontype;
   if (wt == null || wt === 0 || wt === "0" || wt === "") {
-    return [""]; // 无装备类型：神兵列留空
+    // 没有配置装备类型时，按 methods 所属武学类型展开该分类的全部神兵（一刀流的通用版）。
+    // 内功 / 轻功 / 招架 / 拳脚没有对应神兵，仍留空。
+    const prefixes = new Set(
+      String(skill?.methods || "")
+        .split(",")
+        .map((m) => METHOD_WEAPON_PREFIXES[m.trim()])
+        .filter(Boolean),
+    );
+    if (prefixes.size) {
+      return Object.keys(WEAPON_TYPES)
+        .filter((key) => prefixes.has(key.replace(/\d+$/, "")))
+        .map((key) => getWeaponType(key));
+    }
+    return [""];
   }
   return String(wt)
     .split(",")
@@ -658,7 +715,7 @@ export function calcRow({ id, skill, family, isNpc, weapon, weaponDisplay, spec,
   // 重量档位（需求 8：拳脚与暗器不加速也不减速）
   const { rate: weightRate, tier: weightTier } = isNoSpeed
     ? { rate: 0, tier: "拳脚 / 暗器不加速不减速" }
-    : weightSpeedRate(ctx.effectiveArmStrength, WEIGHT[weaponName] || 9999);
+    : weightSpeedRate(ctx.effectiveArmStrength, ctx.weights[weaponName] || 9999);
 
   // 加速倍率 = 1 + 重量档位 + 神兵特性加速（需求：两者叠加）
   const speedMult = 1 + weightRate + spec.speedInc;
@@ -679,6 +736,43 @@ export function calcRow({ id, skill, family, isNpc, weapon, weaponDisplay, spec,
     `(${tn(coefs.avgPre, 3)} + ${tn(coefs.avgAft, 3)}) × 100 / 3 = ${tn(costTili)}`,
     costTili, 2,
   );
+
+  // 命中率提前计算：回内按「回内量 × 命中率」折算有效加力，而有效加力用于面板攻击 / 面板伤害。
+  // 命中公式本身不依赖面板攻击，提前不改变原口径；note 仍在原来的位置输出，保持详情顺序。
+  const hitPower =
+    ((ctx.prepSkillLevel * 15 * coefs.hitRate) / 100 +
+      1000 +
+      0.5 * Math.sqrt(ctx.characterExp)) *
+      (1 + 0.02 * ctx.effectiveArmStrength) +
+    spec.addHit;
+  const effHitPower = hitPower * mods.hitPowerMul;
+  const expRatio = (ctx.defExp - ctx.characterExp) / (ctx.defExp + ctx.characterExp || 1);
+  const battleHit =
+    (1 + ctx.hitBonus) *
+    effHitPower *
+    (1 + coefs.avgHitRate) *
+    (2 / (1 + Math.pow(3, expRatio)));
+  const bDodge = ctx.battleDodge * mods.battleDodgeMul;
+  const bParry = ctx.battleParry * mods.battleParryMul;
+  const hitRate =
+    (1 - (bDodge * 0.7) / (bDodge * 0.7 + battleHit)) *
+    (1 - (bParry * 1.2) / (bParry * 1.2 + battleHit * 0.85));
+
+  // 内省节省比例 × 覆盖率；回内量 × 命中率。两者共同决定「有效加力值」。
+  const neiliSave = (spec.neiliSources || []).reduce(
+    (sum, s) => sum + (s.kind === "save" ? num(s.effectiveMagnitude ?? s.magnitude) : 0),
+    0,
+  );
+  const neiliRestore = (spec.neiliSources || []).reduce(
+    (sum, s) => sum + (s.kind === "restore" ? num(s.magnitude) : 0),
+    0,
+  );
+  // 有效加力只用于耗内速度；面板攻击 / 面板伤害始终用原全局加力值。
+  // 按确认：内省 + 回内整体折算完后向上取整。
+  const effectivePower = Math.ceil(Math.max(
+    0,
+    num(ctx.powerValue) * clamp(1 - neiliSave, 0, 1) - neiliRestore * clamp(hitRate, 0, 1),
+  ));
 
   // M 面板攻击力（与「平均气血攻击」弹窗的参考攻击力同口径，结果取整）
   const panelAtk = Math.round(
@@ -745,24 +839,35 @@ export function calcRow({ id, skill, family, isNpc, weapon, weaponDisplay, spec,
   const qiMaxDamage = hasOffhand
     ? (qiMaxDamageOf(coefs.avgDam) + qiMaxDamageOf(coefs.offAvgDam)) * OFFHAND_QIMAX_FACTOR
     : qiMaxDamageOf(coefs.avgDam);
-  if (trace) note(
-    "qiDamage", "气血伤害",
-    "实战隐脉 × 8×(伤害系数 + 面板攻击×(1+招均攻击)×伤害系数/1000) / (1+面板防御力/1000) × 部位系数" +
-      (hasOffhand ? "；拳脚主副手合并：(主手 + 副手) × 0.8" : ""),
-    hasOffhand
-      ? `(${tn(qiDamageOf(coefs.avgAtk))} + ${tn(qiDamageOf(coefs.offAvgAtk))}) × 0.8 = ${tn(qiDamage)}`
-      : `${tn(ctx.battleMeridian)}×8×(${tn(coefs.damRate)} + ${tn(effPanelAtk)}×(1+${tn(coefs.avgAtk)})×${tn(coefs.damRate)}/1000)/(1+${tn(ctx.panelDefense)}/1000)×${tn(partFactor)} = ${tn(qiDamage)}`,
-    qiDamage, 0,
-  );
-  if (trace) note(
-    "qiMaxDamage", "气血上限伤害",
-    "实战隐脉 × (面板伤害 + 神兵伤害力 + 招均伤害 − 面板防护力×0.3) × 100/(面板防护力+100) × 部位系数" +
-      (hasOffhand ? "；拳脚主副手合并：(主手 + 副手) × 0.6" : ""),
-    hasOffhand
-      ? `(${tn(qiMaxDamageOf(coefs.avgDam))} + ${tn(qiMaxDamageOf(coefs.offAvgDam))}) × 0.6 = ${tn(qiMaxDamage)}`
-      : `${tn(ctx.battleMeridian)}×(${tn(panelDam)}+${tn(qiMaxWeaponDamage)}+${tn(coefs.avgDam)}−${tn(ctx.protect)}×0.3)×100/(${tn(ctx.protect)}+100)×${tn(partFactor)} = ${tn(qiMaxDamage)}`,
-    qiMaxDamage, 0,
-  );
+  if (trace) {
+    // 拳脚详情要把主手 / 副手各自的完整代入式列出来，不能只给最后一步合并
+    const qiDamageExprOf = (avgAtk) =>
+      `${tn(ctx.battleMeridian)}×8×(${tn(coefs.damRate)} + ${tn(effPanelAtk)}×(1+${tn(avgAtk)})×${tn(coefs.damRate)}/1000)/(1+${tn(ctx.panelDefense)}/1000)×${tn(partFactor)}`;
+    const qiMaxDamageExprOf = (avgDam) =>
+      `${tn(ctx.battleMeridian)}×(${tn(panelDam)}+${tn(qiMaxWeaponDamage)}+${tn(avgDam)}−${tn(ctx.protect)}×0.3)×100/(${tn(ctx.protect)}+100)×${tn(partFactor)}`;
+    const mainQi = qiDamageOf(coefs.avgAtk);
+    const offQi = hasOffhand ? qiDamageOf(coefs.offAvgAtk) : 0;
+    const mainQiMax = qiMaxDamageOf(coefs.avgDam);
+    const offQiMax = hasOffhand ? qiMaxDamageOf(coefs.offAvgDam) : 0;
+    note(
+      "qiDamage", "气血伤害",
+      "实战隐脉 × 8×(伤害系数 + 面板攻击×(1+招均攻击)×伤害系数/1000) / (1+面板防御力/1000) × 部位系数" +
+        (hasOffhand ? "\n拳脚主副手合并：(主手 + 副手) × 0.8" : ""),
+      hasOffhand
+        ? `主手 ${qiDamageExprOf(coefs.avgAtk)} = ${tn(mainQi)}\n副手 ${qiDamageExprOf(coefs.offAvgAtk)} = ${tn(offQi)}\n合并后 (${tn(mainQi)} + ${tn(offQi)}) × 0.8 = ${tn(qiDamage)}`
+        : `${qiDamageExprOf(coefs.avgAtk)} = ${tn(qiDamage)}`,
+      qiDamage, 0,
+    );
+    note(
+      "qiMaxDamage", "气血上限伤害",
+      "实战隐脉 × (面板伤害 + 神兵伤害力 + 招均伤害 − 面板防护力×0.3) × 100/(面板防护力+100) × 部位系数" +
+        (hasOffhand ? "\n拳脚主副手合并：(主手 + 副手) × 0.6" : ""),
+      hasOffhand
+        ? `主手 ${qiMaxDamageExprOf(coefs.avgDam)} = ${tn(mainQiMax)}\n副手 ${qiMaxDamageExprOf(coefs.offAvgDam)} = ${tn(offQiMax)}\n合并后 (${tn(mainQiMax)} + ${tn(offQiMax)}) × 0.6 = ${tn(qiMaxDamage)}`
+        : `${qiMaxDamageExprOf(coefs.avgDam)} = ${tn(qiMaxDamage)}`,
+      qiMaxDamage, 0,
+    );
+  }
 
   // Q 每次攻击总伤害：
   //   最终伤害乘区 = 1 + Σ(降防/提升气血攻击 × 覆盖率) + 拳脚固定 0.1 左右互搏 + 对比时对方乘区负项；
@@ -788,6 +893,9 @@ export function calcRow({ id, skill, family, isNpc, weapon, weaponDisplay, spec,
   const rttFrames = ctx.rttFrames ?? 0;
   const rttCostTili = (rttFrames * restore) / 40;
   const effCostTili = costTili + rttCostTili;
+  // 耗内速度 = 1 秒内攻击次数 × 加力值（与秒伤同源，含 RTT / 重量加速 / 特性加速）
+  const attacksPerSecond = effCostTili > 0 ? restore / effCostTili : 0;
+  const neiliSpeed = attacksPerSecond * effectivePower;
 
   // R 每100体力攻击总伤害
   const per100 = effCostTili > 0 ? (totalDamage * restore) / effCostTili : 0;
@@ -804,25 +912,7 @@ export function calcRow({ id, skill, family, isNpc, weapon, weaponDisplay, spec,
     per100, 0,
   );
 
-  // S 命中力 / T 战斗命中 / U 实际命中率
-  const hitPower =
-    ((ctx.prepSkillLevel * 15 * coefs.hitRate) / 100 +
-      1000 +
-      0.5 * Math.sqrt(ctx.characterExp)) *
-      (1 + 0.02 * ctx.effectiveArmStrength) +
-    spec.addHit;
-  const effHitPower = hitPower * mods.hitPowerMul;
-  const expRatio = (ctx.defExp - ctx.characterExp) / (ctx.defExp + ctx.characterExp || 1);
-  const battleHit =
-    (1 + ctx.hitBonus) *
-    effHitPower *
-    (1 + coefs.avgHitRate) *
-    (2 / (1 + Math.pow(3, expRatio)));
-  const bDodge = ctx.battleDodge * mods.battleDodgeMul;
-  const bParry = ctx.battleParry * mods.battleParryMul;
-  const hitRate =
-    (1 - (bDodge * 0.7) / (bDodge * 0.7 + battleHit)) *
-    (1 - (bParry * 1.2) / (bParry * 1.2 + battleHit * 0.85));
+  // S 命中力 / T 战斗命中 / U 实际命中率（数值已在前面算出，note 保持原展示顺序）
   if (trace) note(
     "hitRate", "命中率",
     "(1 − 战斗闪避×0.7/(战斗闪避×0.7+战斗命中)) × (1 − 战斗招架×1.2/(战斗招架×1.2+战斗命中×0.85))",
@@ -849,6 +939,7 @@ export function calcRow({ id, skill, family, isNpc, weapon, weaponDisplay, spec,
     key: `${id}::${weaponName}`,
     id,
     name: skill.name || id,
+    powerValue: ctx.powerValue,
     family,
     isNpc,
     damageAttr,
@@ -876,6 +967,12 @@ export function calcRow({ id, skill, family, isNpc, weapon, weaponDisplay, spec,
     rttFrames,
     rttCostTili,
     effCostTili,
+    attacksPerSecond,
+    effectivePower,
+    neiliSave,
+    neiliRestore,
+    neiliPowerFactor: clamp(1 - neiliSave, 0, 1),
+    neiliSpeed,
     dps30,
     // 中间量（对比用）
     partFactor,
@@ -897,9 +994,17 @@ export function calcRow({ id, skill, family, isNpc, weapon, weaponDisplay, spec,
  *  有互备拳脚（skill.combob）的拳脚行强制改用绑定互备拳脚，优先级高于下拉框。
  *  非拳脚行完全不受副手影响；派生量始终显示下拉框选中的副手。
  */
-export function buildAllRows({ skillData, skillAutoData, weaponSpecialsData, activeZhaoData, atk, def, globals, showNpc, onlyBest, weaponView, forgotten = false, useComboOffhand = false, quanjiaoSpecMap = null, quanjiaoDefBonus = 0 }) {
+export function buildAllRows({ skillData, skillAutoData, weaponSpecialsData, activeZhaoData, atk, def, globals, showNpc, onlyBest, weaponView, forgotten = false, useComboOffhand = false, quanjiaoSpecMap = null, quanjiaoDefBonus = 0, balanceNeili = false }) {
   const weaponMode = weaponView || (onlyBest ? "best" : "all");
   const ctx = deriveContext(atk, def, globals, { forgotten, quanjiaoDefBonus });
+  // 平衡耗内速度参考：前后摇合计 1.5 → L=50；固定 +20% 重量加速且无特性加速；
+  // 拳脚 / 暗器无重量加速时用 0。RTT 与出手频率口径保持一致。
+  const referenceNeiliSpeed = (weaponName) => {
+    const noWeight = !weaponName || NO_WEIGHT_SPEED.includes(weaponName);
+    const refRestore = ctx.baseRestore * (noWeight ? 1 : 1.2);
+    const refEffCost = 50 + ((ctx.rttFrames || 0) * refRestore) / 40;
+    return refEffCost > 0 ? (refRestore / refEffCost) * num(atk.powerValue) : 0;
+  };
   const specMap = buildWeaponSpecMap(weaponSpecialsData, activeZhaoData, ctx);
   const skills = collectSkills(skillData, showNpc);
   const rows = [];
@@ -971,12 +1076,30 @@ export function buildAllRows({ skillData, skillAutoData, weaponSpecialsData, act
         rawSpec.allSpecs?.some((s) => Number(s.ct) !== 0);
       let spec = rawSpec;
       if (needsCoverage) {
-        const probe0 = calcRow({ ...baseArgs, spec: rawSpec });
-        const spec1 = applyCoverage(rawSpec, computeCoverage(rawSpec, probe0));
-        const probe1 = calcRow({ ...baseArgs, spec: spec1 });
-        spec = applyCoverage(rawSpec, computeCoverage(rawSpec, probe1));
+        // 自身加速 → 出招频率 → 覆盖率 → 加速幅度 是互相依赖的，迭代到收敛；
+        // 持续伤害也按最终覆盖率折算，同样需要跟着迭代。
+        let probe = calcRow({ ...baseArgs, spec: rawSpec });
+        // 固定迭代 4 轮：不用 dps 差值提前退出，避免伤害项互相抵消时覆盖率先收敛到旧值
+        for (let i = 0; i < 4; i++) {
+          spec = applyCoverage(rawSpec, computeCoverage(rawSpec, probe));
+          probe = calcRow({ ...baseArgs, spec });
+        }
       }
-      group.push(calcRow({ ...baseArgs, spec }));
+      let row = calcRow({ ...baseArgs, spec });
+      if (balanceNeili) {
+        const ref = referenceNeiliSpeed(weapon);
+        if (row.attacksPerSecond > 0 && row.neiliSpeed > ref) {
+          // 平衡会下调该行的虚拟加力值，面板 / 伤害等都用这个新加力值重算；
+          // 只有耗内速度再按内省/回内折算。目标有效加力向下取整，保证不超过参考。
+          const targetEffPower = Math.floor(ref / row.attacksPerSecond);
+          const neededPower =
+            row.neiliPowerFactor > 0
+              ? (targetEffPower + row.neiliRestore * row.hitRate) / row.neiliPowerFactor
+              : ctx.powerValue;
+          row = calcRow({ ...baseArgs, ctx: { ...ctx, powerValue: neededPower }, spec });
+        }
+      }
+      group.push(row);
     }
     if (weaponMode !== "all" && group.length > 1) {
       group.sort((a, b) => b.dps - a.dps);
@@ -984,6 +1107,10 @@ export function buildAllRows({ skillData, skillAutoData, weaponSpecialsData, act
     } else {
       rows.push(...group);
     }
+  }
+  // showNpc 开启时，NPC 武学在名称后标注（NPC），表格 / 下拉 / 弹窗 / 复制统一带出
+  for (const row of rows) {
+    if (row.isNpc && !row.name.includes("（NPC）")) row.name = `${row.name}（NPC）`;
   }
   return { rows, ctx, specMap };
 }
@@ -1111,6 +1238,9 @@ export function buildCompareMods(selfRow, oppRow) {
       ...merged,
       target: "压低对方输出",
       effect: `晕迷 ${duration}s（合计触发 ${(pTotal * 100).toFixed(1)}%${stuns.length > 1 ? `，由 ${stuns.length} 条合并` : ""}）→ 等效降攻速 ${(parts.rate * 100).toFixed(2)}%`,
+      // 对比弹窗展开影响因素与代入算式
+      stunParts: parts,
+      stunSources: stuns.map((s) => `${s.name || s.code} ${(clamp(num(s.probability), 0, 1) * 100).toFixed(2)}% / ${num(s.duration) || 1}s`),
     });
   }
 
@@ -1164,8 +1294,11 @@ export function calcCompare(rowA, rowB, ctx, globals) {
     isQuanJiao: rowB.isQuanJiao,
   };
 
-  const resultA = calcRow({ ...baseArgsA, mods: modsA });
-  const resultB = calcRow({ ...baseArgsB, mods: modsB });
+  // 平衡耗内速度会给每行设置不同的虚拟加力值；对比 / 相对秒伤也必须用各自的加力重算。
+  const ctxA = { ...ctx, powerValue: rowA.powerValue ?? ctx.powerValue };
+  const ctxB = { ...ctx, powerValue: rowB.powerValue ?? ctx.powerValue };
+  const resultA = calcRow({ ...baseArgsA, ctx: ctxA, mods: modsA });
+  const resultB = calcRow({ ...baseArgsB, ctx: ctxB, mods: modsB });
 
   // 恢复气血折算：与附伤同通道（每次攻击期望回血 = 触发概率 × 回血量），
   // 秒伤增量 = 期望回血 × 出手频率 × 命中率，全部取「对比后」的行。

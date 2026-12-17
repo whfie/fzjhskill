@@ -6,6 +6,7 @@ import { initHeader } from "../components/Header.js";
 import { el, clearChildren } from "../utils/dom.js";
 import { formatChineseNumber } from "../utils/format.js";
 import { toast } from "../components/Toast.js";
+import { Modal } from "../components/Modal.js";
 import { loadResource, loadVersion } from "../core/dataLoader.js";
 import { createTemplateBar } from "../components/DpsTemplateBar.js";
 // @TEMP-DPS-GATE 临时门禁导入，验证通过后连同下面的调用一起删除
@@ -38,6 +39,9 @@ import {
   QUANJIAO_DEF_BONUS_MODES,
   getOffhandOptions,
   defaultQuanJiaoConfig,
+  WEIGHT,
+  NO_WEIGHT_SPEED,
+  weightSpeedRate,
 } from "../data/dpsConstants.js";
 
 // 主表格 / 复制内容的列顺序（对比弹窗仍使用 RESULT_COLUMNS 原始顺序）
@@ -49,6 +53,7 @@ const TABLE_COLUMNS = RESULT_TABLE_COLUMN_KEYS
 
 const OPTIONS_DEFAULT = Object.freeze({
   showNpc: false,
+  balanceNeili: false,
   weaponView: "best",
   // 互备拳脚使用绑定副手：默认关；打开后有 combob 的拳脚行优先用绑定互备拳脚
   useComboOffhand: false,
@@ -89,7 +94,9 @@ let savedParry = null; // 被遗忘前的防御系数/招架等级
 let offhandCombo = null; // 可搜索副手下拉框（{ setOptions, setValue }）
 let refCombo = null; // 参照武学下拉框（{ setOptions, setValue }）
 let comboOffhandInput = null; // 「互备拳脚使用绑定副手」开关
+let balanceNeiliInput = null; // 「平衡耗内速度」开关
 const qjRefs = {}; // 五个分支的槽位特性 / 等级 / 谙技值控件
+const weightRefs = {}; // 神兵重量输入 / 档位展示
 let qjDefBonusSelect = null; // 防守方「拳脚特性防御加成」下拉框
 const qjDefBonusOptions = {}; // value → option，标签里的生效数值随参数动态刷新
 
@@ -107,6 +114,14 @@ function normalizeGlobals(saved) {
     qj[b.key] = { ...defaults[b.key], ...(saved?.quanjiao?.[b.key] || {}) };
   }
   g.quanjiao = qj;
+  // 重量覆盖只保留有效数字；未覆盖项回落到 WEIGHT 预设
+  const weights = {};
+  for (const [name, v] of Object.entries(saved?.weights || {})) {
+    if (Object.prototype.hasOwnProperty.call(WEIGHT, name) && Number.isFinite(Number(v)) && Number(v) > 0) {
+      weights[name] = Number(v);
+    }
+  }
+  g.weights = weights;
   if (!QUANJIAO_DEF_BONUS_MODES.some((m) => m.value === g.qjDefBonus)) g.qjDefBonus = "";
   return g;
 }
@@ -145,10 +160,10 @@ function loadState() {
 function saveState() {
   try {
     // globals 里含 offhand（不随人物模板变化），随其它全局常量一起持久化
-    const { showNpc, weaponView, useComboOffhand, sortKey, sortDir, refRowKey } = state;
+    const { showNpc, balanceNeili, weaponView, useComboOffhand, sortKey, sortDir, refRowKey } = state;
     localStorage.setItem(
       STORAGE_KEYS.options,
-      JSON.stringify({ atk: state.atk, def: state.def, globals: state.globals, defForgotten: state.defForgotten, showNpc, weaponView, useComboOffhand, sortKey, sortDir, refRowKey }),
+      JSON.stringify({ atk: state.atk, def: state.def, globals: state.globals, defForgotten: state.defForgotten, showNpc, balanceNeili, weaponView, useComboOffhand, sortKey, sortDir, refRowKey }),
     );
   } catch {
     /* 存储不可用时忽略 */
@@ -171,6 +186,10 @@ function fmt(value, col, row) {
   if (value == null || value === "") return "—";
   if (col.type === "text") return String(value);
   if (!Number.isFinite(value)) return "—";
+  // 耗内速度：括号里显示该行当前加力值（平衡后会是虚拟加力值）
+  if (col.key === "neiliSpeed" && Number.isFinite(row?.powerValue)) {
+    return `${formatNumber(value, col.digits ?? 0)}（${Math.round(row.powerValue)}）`;
+  }
   switch (col.type) {
     case "framesRtt": {
       // 单次帧数：显示总帧数 + RTT 增量，如 10（+2）；网络延迟为 0 时只显示 8。
@@ -354,6 +373,107 @@ function fieldGrid(fields, group, extra = []) {
   );
 }
 
+/* ==================== 神兵重量：可编辑 + 还原 ==================== */
+
+function syncWeightInputs() {
+  for (const name of Object.keys(WEIGHT)) {
+    const ref = weightRefs[name];
+    if (!ref) continue;
+    ref.input.value = String(state.globals.weights[name] ?? WEIGHT[name]);
+  }
+}
+
+function refreshWeightTiers(ctx) {
+  const a = ctx.effectiveArmStrength;
+  for (const name of Object.keys(WEIGHT)) {
+    const ref = weightRefs[name];
+    if (!ref) continue;
+    if (NO_WEIGHT_SPEED.includes(name)) {
+      ref.tier.textContent = "不加速";
+      continue;
+    }
+    const { rate } = weightSpeedRate(a, state.globals.weights[name] ?? WEIGHT[name]);
+    ref.tier.textContent = `${rate >= 0 ? "+" : ""}${Math.round(rate * 100)}%`;
+  }
+}
+
+function showWeightModal() {
+  const modal = new Modal({ title: `神兵重量（${Object.keys(WEIGHT).length}）`, size: "md" });
+  const search = el("input", {
+    class: "search-input",
+    type: "search",
+    placeholder: "搜索神兵",
+  });
+  const body = el("tbody");
+  const rowRefs = [];
+
+  for (const name of Object.keys(WEIGHT)) {
+    const input = el("input", {
+      class: "dps-weight-input",
+      type: "number",
+      min: "1",
+      step: "1",
+      value: String(state.globals.weights[name] ?? WEIGHT[name]),
+    });
+    input.addEventListener("change", () => {
+      const v = Number(input.value);
+      if (!Number.isFinite(v) || v <= 0) {
+        input.value = String(state.globals.weights[name] ?? WEIGHT[name]);
+        return;
+      }
+      state.globals.weights[name] = v;
+      saveState();
+      renderAll();
+    });
+    const tier = el("td", { class: "dps-weight-tier" }, "—");
+    weightRefs[name] = { input, tier };
+    const tr = el("tr", {}, [el("td", {}, name), el("td", {}, input), tier]);
+    rowRefs.push({ name, tr });
+    body.appendChild(tr);
+  }
+  search.addEventListener("input", () => {
+    const q = search.value.trim();
+    for (const { name, tr } of rowRefs) tr.hidden = !!q && !name.includes(q);
+  });
+
+  if (lastCtx) refreshWeightTiers(lastCtx);
+  modal.setBody([
+    el("div", { class: "search-bar dps-weight-modal-search" }, [
+      el("span", { class: "search-icon", html: "&#128269;" }),
+      search,
+    ]),
+    el("div", { class: "dps-weight-table-wrap" }, el("table", { class: "dps-weight-table" }, [
+      el("thead", {}, el("tr", {}, [
+        el("th", {}, "神兵"), el("th", {}, "重量"), el("th", {}, "当前档位"),
+      ])),
+      body,
+    ])),
+  ]);
+  modal.setFooter([
+    {
+      text: "还原重量",
+      variant: "btn-ghost",
+      onClick: () => {
+        state.globals.weights = {};
+        syncWeightInputs();
+        saveState();
+        if (lastCtx) refreshWeightTiers(lastCtx);
+        renderAll();
+      },
+    },
+    { text: "完成", variant: "btn-primary", onClick: () => modal.close() },
+  ]);
+  modal.show();
+}
+
+function weightSection() {
+  return el("button", {
+    class: "btn btn-ghost btn-sm",
+    type: "button",
+    onclick: showWeightModal,
+  }, "设置神兵重量");
+}
+
 /* ==================== 拳脚特性：五个分支配置 ==================== */
 
 function makeQjSelect(options, value, extraClass = "") {
@@ -419,8 +539,21 @@ function quanJiaoSection() {
     ])),
     body,
   ]);
+  const resetBtn = el("button", {
+    class: "btn btn-ghost btn-sm",
+    type: "button",
+    onclick: () => {
+      state.globals.quanjiao = defaultQuanJiaoConfig();
+      syncQuanJiaoInputs();
+      saveState();
+      scheduleRender();
+    },
+  }, "还原特性");
   return el("div", { class: "dps-qj-section" }, [
-    el("div", { class: "preset-sec-head" }, "拳脚特性（五个分支，仅谙 / 浅谙）"),
+    el("div", { class: "preset-sec-head" }, [
+      el("span", {}, "拳脚特性（五个分支，仅谙 / 浅谙）"),
+      resetBtn,
+    ]),
     el("div", { class: "dps-qj-table-wrap" }, table),
   ]);
 }
@@ -718,7 +851,10 @@ function paramsSection() {
       defBar,
       fieldGrid(DEF_FIELDS, "def", [defBonusField()]),
       forgottenSection(),
-      el("div", { class: "preset-sec-head" }, "全局常量（不随模板变化）"),
+      el("div", { class: "preset-sec-head preset-sec-head-actions" }, [
+        el("span", {}, "全局常量（不随模板变化）"),
+        weightSection(),
+      ]),
       // 四项数字输入 + 副手下拉同排；网格列宽不变，只有副手输入框单独加宽
       fieldGrid(GLOBAL_FIELDS, "globals", [offhandField()]),
       quanJiaoSection(),
@@ -791,6 +927,15 @@ function toolbarSection() {
   npcToggle.addEventListener("change", () => {
     state.showNpc = !!npcToggle.checked;
     refreshOffhandOptions();
+    saveState();
+    renderAll();
+  });
+
+  // 平衡耗内速度：只下调超过参考值的行，按行虚拟调整加力值
+  balanceNeiliInput = el("input", { type: "checkbox", id: "dps-balance-neili" });
+  balanceNeiliInput.checked = state.balanceNeili;
+  balanceNeiliInput.addEventListener("change", () => {
+    state.balanceNeili = !!balanceNeiliInput.checked;
     saveState();
     renderAll();
   });
@@ -872,6 +1017,7 @@ function toolbarSection() {
       el("div", { class: "filter-panel-actions calc-toolbar" }, [
         weaponViewGroup,
         el("label", { class: "calc-check", for: npcToggle.id }, [npcToggle, "显示NPC武学"]),
+        el("label", { class: "calc-check", for: balanceNeiliInput.id }, [balanceNeiliInput, "平衡耗内速度"]),
         el("div", { class: "dps-combo-switch" }, comboOffhandLabel),
         compareBtn,
         el("button", {
@@ -953,14 +1099,25 @@ function renderAll() {
     def: state.def,
     globals: state.globals,
     showNpc: state.showNpc,
-    weaponView: state.weaponView,
+    // 候选行先全部算出，参照相对秒伤算完后再按当前档位挑最优 / 次优
+    weaponView: "all",
     forgotten: state.defForgotten,
     useComboOffhand: state.useComboOffhand,
+    balanceNeili: state.balanceNeili,
     quanjiaoSpecMap,
     quanjiaoDefBonus,
   });
-  allRows = result.rows;
+  const rawRows = result.rows;
   lastCtx = result.ctx;
+  refreshWeightTiers(result.ctx);
+  // 排名必须基于全部候选行的相对秒伤，不能先按旧秒伤裁掉神兵
+  computeRelativeDps(rawRows);
+  allRows = applyWeaponView(rawRows);
+  // 参照行若不在当前视图档位里，回落为无参照并按原秒伤重排
+  if (state.refRowKey && !allRows.some((r) => r.key === state.refRowKey)) {
+    state.refRowKey = "";
+    allRows = applyWeaponView(rawRows);
+  }
   refreshRefOptions();
   updateReferenceDps();
   renderDerived(result.ctx);
@@ -969,13 +1126,13 @@ function renderAll() {
 
 // 参照武学：每行与参照互相施加减益后重算，差值取双方「对比后」秒伤（含回血折算）。
 // 参照自身固定为 0；未选参照时 relativeDps 为 null。
-function updateReferenceDps() {
-  const refRow = allRows.find((r) => r.key === state.refRowKey);
+function computeRelativeDps(rows) {
+  const refRow = rows.find((r) => r.key === state.refRowKey);
   if (!refRow) {
-    for (const r of allRows) r.relativeDps = null;
+    for (const r of rows) r.relativeDps = null;
     return;
   }
-  for (const r of allRows) {
+  for (const r of rows) {
     if (r === refRow) {
       r.relativeDps = 0;
       continue;
@@ -990,12 +1147,39 @@ function updateReferenceDps() {
   }
 }
 
+function updateReferenceDps() {
+  computeRelativeDps(allRows);
+}
+
+// 最优 / 次优神兵：按武学分组；有参照时按相对秒伤排序，无参照时按原秒伤排序。
+// 参照行相对秒伤固定 0，正常参与排名。
+function applyWeaponView(rows) {
+  if (state.weaponView === "all") return rows;
+  const groups = new Map();
+  for (const r of rows) {
+    if (!groups.has(r.id)) groups.set(r.id, []);
+    groups.get(r.id).push(r);
+  }
+  const keep = state.weaponView === "top2" ? 2 : 1;
+  const key = state.refRowKey ? "relativeDps" : "dps";
+  const out = [];
+  for (const group of groups.values()) {
+    group.sort(
+      (a, b) =>
+        ((Number(b[key]) || 0) - (Number(a[key]) || 0)) ||
+        ((Number(b.dps) || 0) - (Number(a.dps) || 0)),
+    );
+    out.push(...group.slice(0, keep));
+  }
+  return out;
+}
+
 function renderDerived(ctx) {
   const box = document.getElementById("dpsDerived");
   if (!box) return;
   const off = ctx.offhand;
   const offName = off?.name || "—";
-  // 第 4 项是显示模式：默认取整 / cnUnit 用中文大数单位 / fixed2 保留 2 位小数
+  // 第 4 项是显示模式：默认取整 / cnUnit 用中文大数单位 / fixed2 保留 2 位小数 / precise 不取整
   const items = [
     ["effectiveArmStrength", "有效臂力", ctx.effectiveArmStrength],
     ["prepSkillLevel", "准备武学等级", ctx.prepSkillLevel],
@@ -1005,7 +1189,7 @@ function renderDerived(ctx) {
     ["parryPower", "招架力", ctx.parryPower],
     ["dodgePower", "闪避力", ctx.dodgePower],
     ["baseRestore", "基础体力恢复速度", ctx.baseRestore],
-    ["battleMeridian", "实战隐脉", ctx.battleMeridian],
+    ["battleMeridian", "实战隐脉", ctx.battleMeridian, "precise"],
     // 始终显示全局下拉框选中的副手；互备开关只影响表格行，不改变这两张卡片
     ["offAvgAtk", `招式攻击系数（${offName}）`, off?.avgAtk, "fixed2"],
     ["offAvgDam", `招式附加伤害（${offName}）`, off?.avgDam, "fixed2"],
@@ -1015,7 +1199,7 @@ function renderDerived(ctx) {
     // tooltip 一律保留原始精确值，卡片显示按上面的模式格式化。
     const precise = !Number.isFinite(value)
       ? "—"
-      : mode === "fixed2" || mode === "cnUnit"
+      : mode === "fixed2" || mode === "cnUnit" || mode === "precise"
         ? String(value)
         : value.toLocaleString("zh-CN", { maximumFractionDigits: 4 });
     const text = !Number.isFinite(value)
@@ -1024,7 +1208,9 @@ function renderDerived(ctx) {
         ? formatChineseNumber(value)
         : mode === "fixed2"
           ? value.toFixed(2)
-          : value.toLocaleString("zh-CN", { maximumFractionDigits: 0 });
+          : mode === "precise"
+            ? String(value) // 实战隐脉：与计算过程一致，不取整
+            : value.toLocaleString("zh-CN", { maximumFractionDigits: 0 });
     const help = el("button", {
       class: "dps-help-btn",
       type: "button",
@@ -1110,7 +1296,7 @@ function renderTable() {
   // 行复用：只更新变化了的文本与类名，不整表 innerHTML 重建
   const tbody = table.tBodies[0];
   const existing = new Map([...tbody.rows].map((tr) => [tr.dataset.key, tr]));
-  const frag = document.createDocumentFragment();
+  const ordered = [];
   for (const r of viewRows) {
     let tr = existing.get(r.key);
     if (!tr) {
@@ -1149,10 +1335,21 @@ function renderTable() {
         if (td.hasAttribute("title")) td.removeAttribute("title");
       }
     }
-    frag.appendChild(tr);
+    ordered.push(tr);
   }
   for (const tr of existing.values()) tr.remove();
-  tbody.appendChild(frag);
+  // 勾选/取消时行内容与顺序都没变：不要重插 DOM，否则滚动锚点会丢失、表格跳回顶部。
+  const sameOrder =
+    tbody.children.length === ordered.length &&
+    ordered.every((tr, i) => tbody.children[i] === tr);
+  if (!sameOrder) {
+    const wrap = document.getElementById("dpsTableWrap");
+    const scrollTop = wrap?.scrollTop ?? 0;
+    const frag = document.createDocumentFragment();
+    for (const tr of ordered) frag.appendChild(tr);
+    tbody.appendChild(frag);
+    if (wrap && wrap.scrollTop !== scrollTop) wrap.scrollTop = scrollTop;
+  }
 }
 
 // 表格事件只绑定一次（表格元素本身不随重绘替换）
@@ -1218,15 +1415,18 @@ function resetParams() {
   state.atk = { ...ATK_DEFAULTS };
   state.def = { ...DEF_DEFAULTS };
   // 含副手 offhand（昆仑掌）、五分支拳脚特性默认值、防守方防御加成默认不选
-  state.globals = { ...GLOBAL_DEFAULTS, quanjiao: defaultQuanJiaoConfig(), qjDefBonus: "" };
+  state.globals = { ...GLOBAL_DEFAULTS, weights: {}, quanjiao: defaultQuanJiaoConfig(), qjDefBonus: "" };
   state.defForgotten = false;
   state.useComboOffhand = false;
+  state.balanceNeili = false;
   state.refRowKey = "";
+  if (balanceNeiliInput) balanceNeiliInput.checked = false;
   refCombo?.setValue();
   savedParry = null;
   applyParamsToInputs("atk");
   applyParamsToInputs("def");
   applyParamsToInputs("globals");
+  syncWeightInputs();
   syncQuanJiaoInputs();
   applyForgottenUI();
   offhandCombo?.setValue();

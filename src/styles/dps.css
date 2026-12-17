@@ -718,6 +718,20 @@
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
+.dps-debuff-calc-fold { margin-top: 6px; font-size: 0.7rem; }
+.dps-debuff-calc-fold summary { cursor: pointer; color: var(--accent); }
+.dps-debuff-calc {
+  margin-top: 5px;
+  padding: 6px 8px;
+  font-family: var(--font-code);
+  font-size: 0.7rem;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  background: var(--bg-secondary);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+}
 .dps-debuff-empty {
   font-size: 0.78rem;
   color: var(--text-muted);
@@ -881,6 +895,37 @@
 .dps-qj-section {
   margin: 14px 0 4px;
 }
+.preset-sec-head-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.preset-sec-head .btn { font-family: var(--font-body); }
+.dps-weight-modal-search { margin-bottom: 10px; }
+.dps-weight-table-wrap {
+  max-height: min(60vh, 460px); overflow: auto;
+  background: var(--bg-card); border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+}
+.dps-weight-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.dps-weight-table th,
+.dps-weight-table td {
+  padding: 6px 10px; font-size: 0.8rem; text-align: left;
+  border-bottom: 1px solid var(--border-light);
+}
+.dps-weight-table thead th {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--bg-secondary); color: var(--text-secondary); font-weight: 500;
+}
+.dps-weight-table th:first-child,
+.dps-weight-table td:first-child { width: 45%; }
+.dps-weight-input {
+  width: 100%;
+  padding: 5px 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+}
+.dps-weight-input:focus { outline: none; border-color: var(--accent); }
+.dps-weight-tier { font-family: var(--font-code); color: var(--text-secondary); }
+.dps-qj-section .preset-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .dps-qj-table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -1087,12 +1132,13 @@
 .dps-detail-step-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .dps-detail-step-label { font-size: 0.78rem; color: var(--text-secondary); }
 .dps-detail-step-val { font-family: var(--font-code); font-size: 0.92rem; color: var(--text-primary); }
-.dps-detail-formula { margin-top: 4px; font-size: 0.71rem; line-height: 1.5; color: var(--text-muted); }
+.dps-detail-formula { margin-top: 4px; font-size: 0.71rem; line-height: 1.5; color: var(--text-muted); white-space: pre-line; }
 .dps-detail-fold { margin-top: 5px; font-size: 0.72rem; }
 .dps-detail-fold summary { cursor: pointer; color: var(--accent); }
 .dps-detail-expr {
   margin-top: 4px; padding: 6px 8px;
   font-family: var(--font-code); font-size: 0.7rem; line-height: 1.55;
+  white-space: pre-line;
   background: var(--bg-secondary); border-radius: var(--radius-sm); color: var(--text-secondary);
   overflow-wrap: anywhere;
 }

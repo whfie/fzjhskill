@@ -882,6 +882,11 @@
   font-weight: 500;
 }
 
+.skill-action-row .effect-link {
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+
 /* 卡片内操作按钮（标签式，与徽章风格统一） */
 .skill-action-btn {
   display: inline-flex;
@@ -1134,6 +1139,20 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
+}
+
+.level-diff-title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.level-diff-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
 }
 
 .level-diff-toggle {
@@ -1165,14 +1184,90 @@
   line-height: 1.6;
 }
 
-/* 熟练度要求展示（各重数差异） */
-.proficiency-req {
-  margin-top: 2px;
+/* 悟性入口（标题栏统一展示 / 单重时位于指标条末尾） */
+.wuxing-entry {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
-.prof-req-val {
+.prof-req-wuxing {
   font-weight: 600;
   color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
+
+/* ===== 主动技能弹窗：块顶部标题行 + 紧凑指标条 ===== */
+.active-skill-group .level-row {
+  display: block;
+  padding: 10px 12px;
+}
+.active-skill-group .level-row.is-collapsed {
+  display: none;
+}
+
+.active-skill-group .level-label {
+  font-size: 0.82rem;
+  color: var(--accent);
+  min-width: 0;
+  padding-top: 0;
+}
+
+.active-skill-group .level-content {
+  margin-top: 6px;
+}
+
+.level-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.metric-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* 指标胶囊：各重指标条与效果条目共用 */
+.metric-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.metric-chip-label {
+  color: var(--text-muted);
+}
+.metric-chip-value {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.level-desc {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.level-desc-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .prof-req-edit {
   color: var(--accent);
   cursor: pointer;
@@ -1209,6 +1304,68 @@
 }
 .effect-link:hover {
   color: var(--accent-hover);
+}
+
+/* ===== 各重数差异 - 效果列表 ===== */
+.effect-block + .effect-block {
+  margin-top: 8px;
+}
+.effect-block-title {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.effect-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.effect-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 5px 9px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-sm);
+  transition:
+    border-color var(--transition),
+    background var(--transition);
+}
+.effect-item:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+.effect-item-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.effect-item-name {
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  word-break: break-word;
+}
+.effect-item-name:hover {
+  text-decoration: none;
+  border-bottom-color: var(--accent);
+}
+.effect-item-main .badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-weight: 500;
+}
+/* 伤害类型标签（紫色系，与伤害属性标签一致） */
+.badge-damage-type {
+  background: var(--element-light);
+  color: var(--element);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--element) 26%, transparent);
 }
 
 /* 属性列表行 */

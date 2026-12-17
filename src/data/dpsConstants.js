@@ -148,6 +148,8 @@ export const DEFAULT_OFFHAND = "kunlunzhang";
 export const GLOBAL_DEFAULTS = Object.freeze({
   ...Object.fromEntries(GLOBAL_FIELDS.map((f) => [f.key, f.def])),
   offhand: DEFAULT_OFFHAND,
+  // 神兵重量覆盖：空对象表示全部用 WEIGHT 预设
+  weights: {},
   // 五个分支的拳脚特性配置（嵌套对象，normalizeGlobals 会做逐分支合并）
   quanjiao: defaultQuanJiaoConfig(),
   // 防守方拳脚特性防御加成：默认不选
@@ -422,6 +424,7 @@ export const RESULT_COLUMNS = Object.freeze([
   { key: "restore", label: "回气速度", type: "num", digits: 0 },
   // 单次帧数：数值 = 原帧数 + RTT 帧数；有延迟时显示「10（+2）」，RTT=0 时只显示「8」
   { key: "frames", label: "单次帧数", type: "framesRtt" },
+  { key: "neiliSpeed", label: "耗内速度", type: "num", digits: 0 },
   { key: "dps30", label: "秒伤（30帧）", type: "num", digits: 0 },
 ]);
 
@@ -435,6 +438,7 @@ export const RESULT_TABLE_COLUMN_KEYS = Object.freeze([
   "damageAttr",
   "restore",
   "frames",
+  "neiliSpeed",
   "dps30",
   "panelAtk",
   "panelDam",
