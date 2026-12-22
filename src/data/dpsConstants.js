@@ -18,7 +18,7 @@ export const ATK_FIELDS = [
   { key: "innateDex", label: "先天身法", def: 75, step: 1 },
   { key: "basicQinggong", label: "基础轻功", def: 1100, step: 1 },
   { key: "atkSpdFactor", label: "攻速系数", def: 105, step: 1 },
-  { key: "atkMeridian", label: "攻击隐脉", def: 0, step: 1 },
+  { key: "atkMeridian", label: "攻击隐脉", def: 4255, step: 1 },
   { key: "powerValue", label: "加力值", def: 825, step: 1 },
   { key: "neiliAttr", label: "经脉属性内力加成", def: 0, step: 1 },
   { key: "meridianTalAtk", label: "经脉天赋攻击加成", def: 10, step: 1, unit: "%" },
@@ -45,7 +45,7 @@ export const DEF_FIELDS = [
   { key: "dodgeBonus", label: "闪避增益", def: 0, step: 0.01 },
   { key: "defFactor", label: "防御系数", def: 95, step: 1 },
   { key: "protect", label: "面板防护力", def: 450, step: 1 },
-  { key: "defMeridian", label: "防御隐脉", def: 0, step: 1 },
+  { key: "defMeridian", label: "防御隐脉", def: 3000, step: 1 },
   { key: "meridianTalDef", label: "经脉天赋防御加成", def: 10, step: 1, unit: "%" },
   { key: "meridianAttrDef", label: "经脉属性防御加成", def: 2000, step: 1 },
 ];
@@ -95,7 +95,7 @@ export function defaultQuanJiaoConfig() {
     zhang: { s1: "韧苇-谙", l1: 10, s2: "断饴-谙", l2: 10, s3: "劈头盖顶-谙", l3: 10, jq: 539 },
     zhi: { s1: "穿杨-谙", l1: 6, s2: "挑筋-谙", l2: 10, s3: "指贯太阳-谙", l3: 10, jq: 607 },
     zhua: { s1: "鹘落-谙", l1: 6, s2: "虎钩-谙", l2: 10, s3: "虎掌震首-谙", l3: 10, jq: 607 },
-    quan: { s1: "石肤-谙", l1: 10, s2: "崩山-谙", l2: 10, s3: "凿山碎石-谙", l3: 10, jq: 539 },
+    quan: { s1: "石肤-谙", l1: 10, s2: "崩山-谙", l2: 10, s3: "敲山肃魂-谙", l3: 10, jq: 539 },
     tui: { s1: "弓身-谙", l1: 10, s2: "重踢-谙", l2: 6, s3: "舒筋活络-谙", l3: 10, jq: 607 },
   };
 }

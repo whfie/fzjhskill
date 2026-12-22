@@ -642,6 +642,7 @@ export const CALC_PARAM_NAMES = {
   fragile5num: "和息层数（上限4）",
   combatStack28num: "炽鳞加成",
   combatStack29num: "凭风加成",
+  combatStack31num: "应运层数（上限15）"
 };
 
 // 选择框参数配置

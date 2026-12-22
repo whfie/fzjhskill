@@ -18,7 +18,7 @@ const NAV_ITEMS = [
   { id: "quanjiao", label: "拳脚特性", short: "拳脚", href: "quanjiao.html" },
   { id: "equipment", label: "装备查询", short: "装备", href: "equipment.html" },
   { id: "pvp", label: "攻速计算", short: "攻速", href: "pvp.html" },
-  // @TEMP-DPS-GATE 临时隐藏：验证通过后恢复 dps 菜单项，详见 DPS_GATE_README.md
+  { id: "dps", label: "秒伤计算", short: "秒伤", href: "dps.html" },
 ];
 
 function buildNavLink(item, currentPage, className) {

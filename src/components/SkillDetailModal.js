@@ -227,17 +227,82 @@ function createEffectItem(effect, activeSkillData, cost) {
   ]);
 }
 
-// 效果区块：标题 + 每项效果单独一行
-function createEffectBlock(label, effects, activeSkillData, cost) {
+// 生成效果原始数据节点（保留旧版 {"ID",z1,z2,z3} 展示及 ID 点击交互）
+function createEffectRawNodes(effectStrings, cost) {
+  const nodes = [];
+  (effectStrings || []).forEach((effectStr, strIdx) => {
+    if (!effectStr) return;
+    if (strIdx > 0 && nodes.length > 0) {
+      nodes.push(document.createTextNode(" "));
+    }
+    parseEffects(effectStr).forEach((eff, effIdx) => {
+      if (effIdx > 0) nodes.push(document.createTextNode(";"));
+      nodes.push(document.createTextNode("{"));
+      const dataset = { effectId: eff.id };
+      if (eff.z !== undefined) dataset.z = eff.z;
+      if (cost !== undefined) dataset.cost = String(cost);
+      nodes.push(
+        el(
+          "span",
+          {
+            class: "effect-link",
+            dataset,
+          },
+          `"${eff.id}"`,
+        ),
+      );
+      nodes.push(
+        document.createTextNode(`${eff.z ? "," + eff.z : ""}}`),
+      );
+    });
+  });
+  return nodes;
+}
+
+// 效果区块：标题 + 原始数据展开 + 每项效果单独一行
+function createEffectBlock(
+  label,
+  effects,
+  activeSkillData,
+  cost,
+  rawStrings = [],
+) {
   if (!effects.length) return null;
-  return el("div", { class: "effect-block" }, [
+  const blockEl = el("div", { class: "effect-block" });
+  const rawNodes = createEffectRawNodes(rawStrings, cost);
+  const titleRow = el("div", { class: "effect-block-head" }, [
     el("div", { class: "effect-block-title" }, label),
+  ]);
+  if (rawNodes.length > 0) {
+    const rawBtn = el(
+      "button",
+      { class: "expand-base-btn effect-raw-toggle" },
+      "原始数据 ▾",
+    );
+    const rawPre = document.createElement("pre");
+    rawPre.className = "base-data-pre effect-raw-pre";
+    rawPre.style.display = "none";
+    rawPre.append(...rawNodes);
+    rawBtn.addEventListener("click", () => {
+      const expanded = rawBtn.dataset.expanded === "true";
+      rawPre.style.display = expanded ? "none" : "block";
+      rawBtn.dataset.expanded = String(!expanded);
+      rawBtn.textContent = expanded ? "原始数据 ▾" : "原始数据 ▴";
+    });
+    titleRow.appendChild(rawBtn);
+    blockEl.appendChild(titleRow);
+    blockEl.appendChild(rawPre);
+  } else {
+    blockEl.appendChild(titleRow);
+  }
+  blockEl.appendChild(
     el(
       "div",
       { class: "effect-list" },
       effects.map((eff) => createEffectItem(eff, activeSkillData, cost)),
     ),
-  ]);
+  );
+  return blockEl;
 }
 
 // 查找入场效果字符串
@@ -612,33 +677,42 @@ function renderActiveSkillGroup(
         );
       }
 
+      const activeRawStrings = skill.data.effects
+        ? [skill.data.effects]
+        : [];
       const activeBlock = createEffectBlock(
         "主动效果",
         parseEffects(skill.data.effects),
         activeSkillData,
         skill.data.cost,
+        activeRawStrings,
       );
       if (activeBlock) parts.push(activeBlock);
 
-      const enterEffects = getEnterEffectStrings(
-        activeSkillData,
-        skill.id,
-      ).flatMap((s) => parseEffects(s));
+      const enterRawStrings = getEnterEffectStrings(activeSkillData, skill.id);
+      const enterEffects = enterRawStrings.flatMap((s) => parseEffects(s));
       const enterBlock = createEffectBlock(
         "入场效果",
         enterEffects,
         activeSkillData,
+        undefined,
+        enterRawStrings,
       );
       if (enterBlock) parts.push(enterBlock);
 
-      const passiveEffects = getPassiveEffectStrings(
+      const passiveRawStrings = getPassiveEffectStrings(
         activeSkillData,
         skill.id,
-      ).flatMap((s) => parseEffects(s));
+      );
+      const passiveEffects = passiveRawStrings.flatMap((s) =>
+        parseEffects(s),
+      );
       const passiveBlock = createEffectBlock(
         "被动效果",
         passiveEffects,
         activeSkillData,
+        undefined,
+        passiveRawStrings,
       );
       if (passiveBlock) parts.push(passiveBlock);
 

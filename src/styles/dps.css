@@ -1,63 +1,3 @@
-/* @TEMP-DPS-GATE 临时门禁样式，整段到下一个「秒伤计算页」标题之前，验证通过后删除
-   ===== 秒伤计算页：口令门禁 ===== */
-.dps-gate {
-  min-height: calc(100vh - 180px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 16px;
-}
-.dps-gate-card {
-  width: min(420px, 100%);
-  padding: 28px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-light);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-}
-.dps-gate-tag {
-  display: inline-block;
-  padding: 2px 8px;
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  background: var(--bg-secondary);
-  border-radius: 999px;
-}
-.dps-gate-title {
-  margin: 12px 0 6px;
-  font-size: 1.4rem;
-  color: var(--text-primary);
-}
-.dps-gate-desc {
-  margin: 0 0 18px;
-  font-size: 0.82rem;
-  color: var(--text-muted);
-}
-.dps-gate-row {
-  display: flex;
-  gap: 8px;
-}
-.dps-gate-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 8px 10px;
-  font-size: 0.86rem;
-  font-family: inherit;
-  background: var(--bg-input);
-  color: var(--text-primary);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-.dps-gate-input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-.dps-gate-error {
-  margin-top: 10px;
-  font-size: 0.76rem;
-  color: var(--danger);
-}
-
 /* ===== 秒伤计算页 ===== */
 
 .dps-tpl-bar {
@@ -296,6 +236,32 @@
   gap: 10px;
   margin-bottom: 10px;
 }
+.dps-method-field { flex: 0 1 180px; min-width: 160px; }
+.dps-method-field .dps-combo { width: 100%; }
+.dps-method-btn {
+  display: block; width: 100%; text-align: left;
+  padding: 5px 28px 5px 8px;
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); font-size: 0.8rem; color: var(--text-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dps-method-btn:focus { outline: none; border-color: var(--accent); }
+.dps-method-menu {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px; max-height: 240px; padding: 8px;
+}
+.dps-method-option {
+  display: flex !important; align-items: center; gap: 6px;
+  padding: 5px 6px; font-size: 0.78rem; cursor: pointer;
+  white-space: nowrap; overflow: visible; text-overflow: clip;
+}
+.dps-method-option input[type="checkbox"] {
+  flex: 0 0 14px; width: 14px !important; height: 14px !important;
+  margin: 0; padding: 0; accent-color: var(--accent);
+  background: var(--bg-input); border: 1px solid var(--border);
+}
+.dps-method-option-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dps-method-clear { grid-column: 1 / -1; width: 100%; margin-top: 4px; }
 .dps-search-bar {
   flex: 1 1 260px;
   max-width: 420px;
@@ -308,10 +274,13 @@
   margin: 0;
 }
 /* 参照武学下拉：与搜索框同一行，固定宽度避免挤压 */
-.dps-ref-field { flex: 0 0 auto; min-width: 0; }
-.dps-ref-field .dps-combo { width: 240px; }
+.dps-ref-field { flex: 0 1 200px; min-width: 160px; }
+.dps-ref-field .dps-combo { width: 100%; }
 @media (max-width: 768px) {
-  .dps-ref-field .dps-combo { width: 100%; }
+  .dps-ref-field,
+  .dps-method-field { flex: 1 1 100%; min-width: 0; }
+  .dps-ref-field .dps-combo,
+  .dps-method-field .dps-combo { width: 100%; }
 }
 /* 相对秒伤：正红负绿（与表格涨跌色一致） */
 .dps-table td.dps-rel-up { color: var(--danger); font-weight: 600; }

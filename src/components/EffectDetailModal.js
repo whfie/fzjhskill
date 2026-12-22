@@ -32,9 +32,39 @@ export const BLOCKED_GLOBALS = [
   "sessionStorage",
 ];
 
+const RANDOM_PROBABILITY_PATTERN =
+  "\\bif\\s+random\\s*\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*\\)\\s*(<=|>=|<|>)\\s*([\\s\\S]*?)\\s+then\\s+return\\s+1\\s+else\\s+return\\s+0\\s+end\\b";
+
+// 判断公式是否包含 random(a,b) 与阈值比较的概率判定模板
+export function isProbabilityRandomScript(luaScript) {
+  return new RegExp(RANDOM_PROBABILITY_PATTERN).test(String(luaScript));
+}
+
+// 将 random(a,b) 比较返回 1/0 的模板转换为均匀分布概率表达式
+function replaceProbabilityRandom(script) {
+  return String(script).replace(
+    new RegExp(RANDOM_PROBABILITY_PATTERN, "g"),
+    (match, a, b, op, threshold) => {
+      const min = Number(a);
+      const max = Number(b);
+      const total = max - min + 1;
+      const cond = threshold.replace(/\s+/g, " ").trim();
+      // 阈值来自小数运算（如 0.3 + 5 * 0.12），floor/ceil 前加微小容差消除 IEEE754 尾差
+      const floorCond = `floor((${cond}) + 0.000000001)`;
+      const ceilCond = `ceil((${cond}) - 0.000000001)`;
+      let countExpr;
+      if (op === "<=") countExpr = `${floorCond} - ${min} + 1`;
+      else if (op === "<") countExpr = `${ceilCond} - ${min}`;
+      else if (op === ">") countExpr = `${max} - ${floorCond}`;
+      else countExpr = `${max} - ${ceilCond} + 1`;
+      return `return min(max((${countExpr}) / ${total}, 0), 1)`;
+    },
+  );
+}
+
 // Lua → JS 脚本转换
 export function parseScriptToJS(luaScript) {
-  let js = String(luaScript)
+  let js = replaceProbabilityRandom(luaScript)
     .replace(/\r\n/g, "\n")
     .replace(/\r/g, "\n")
     .replace(/\belseif\b\s+(.*?)\s+\bthen\b/g, "} else if ($1) {")
@@ -505,6 +535,14 @@ export function showEffectDetail(
       }
     }
   }
+  // 计算中是否实际引用 z3（arg 公式或持续时间公式）
+  const durationUsesZ3 =
+    typeof effectData.duration === "string" &&
+    /(^|[^A-Za-z0-9_])z3([^0-9]|$)/.test(effectData.duration);
+  const formulaUsesZ3 = formulas.some((f) =>
+    /(^|[^A-Za-z0-9_])z3([^0-9]|$)/.test(String(f.script)),
+  );
+  const usesZ3InCalc = durationUsesZ3 || formulaUsesZ3;
 
   // 计算器
   if (
@@ -684,12 +722,13 @@ export function showEffectDetail(
     if (!hasParams) updateResults();
 
     body.appendChild(calcContainer);
-  } else if (formulas.length > 0) {
+  } else if (formulas.length > 0 || durationUsesZ3) {
     const calcContainer = el("div", { class: "effect-calc" });
     const compiledFormulas = formulas.map((f) => ({
       key: f.key,
       jsScript: parseScriptToJS(f.script),
       vars: extractVariables(parseScriptToJS(f.script)),
+      isProbability: isProbabilityRandomScript(f.script),
     }));
 
     let allVars = new Set();
@@ -716,7 +755,7 @@ export function showEffectDetail(
         if (v !== "z2" && v !== "z3" && !allVars.includes(v)) allVars.push(v);
       });
     }
-    const hasParams = allVars.length > 0;
+    const hasParams = allVars.length > 0 || usesZ3InCalc;
 
     // 特殊 arg1 检测
     const specialArg1Values = [
@@ -848,6 +887,22 @@ export function showEffectDetail(
           }
         }
       });
+      if (usesZ3InCalc) {
+        grid.appendChild(
+          el("div", { class: "calc-field" }, [
+            el("label", { title: "z3" }, "额外参数"),
+            el("input", {
+              type: "number",
+              class: "calc-extra-value",
+              value:
+                defaultParams.z3 !== undefined ? defaultParams.z3 : 0,
+              readonly: "readonly",
+              tabindex: "-1",
+              title: "由当前效果参数提供，不可修改",
+            }),
+          ]),
+        );
+      }
       calcContainer.appendChild(grid);
     }
 
@@ -989,6 +1044,10 @@ export function showEffectDetail(
         ) {
           displayRes = parseFloat((-res * allResults.arg2).toFixed(4));
         }
+        if (f.isProbability && typeof displayRes === "number") {
+          const pct = Math.max(0, Math.min(1, displayRes)) * 100;
+          displayRes = `${pct.toFixed(2).replace(/\.?0+$/, "")}%`;
+        }
         if (effectData.type === "属性变化" && typeof displayRes === "number") {
           displayRes = Math.round(displayRes);
         }
@@ -1032,6 +1091,17 @@ export function showEffectDetail(
         }
         isFirst = false;
       });
+      // 仅持续时间公式（无 arg 公式）时，仍展示计算得到的持续时间
+      if (compiledFormulas.length === 0 && durationT > 0) {
+        resultsDiv.appendChild(
+          el("div", { class: "calc-result" }, [
+            el("strong", {}, "持续时间"),
+            ": ",
+            String(durationT),
+            " 秒",
+          ]),
+        );
+      }
     };
 
     if (calcBtn) calcBtn.addEventListener("click", updateResults);

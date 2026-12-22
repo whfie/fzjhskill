@@ -9,9 +9,6 @@ import { toast } from "../components/Toast.js";
 import { Modal } from "../components/Modal.js";
 import { loadResource, loadVersion } from "../core/dataLoader.js";
 import { createTemplateBar } from "../components/DpsTemplateBar.js";
-// @TEMP-DPS-GATE 临时门禁导入，验证通过后连同下面的调用一起删除
-import { showDpsGate } from "../components/DpsGate.js";
-import { isDpsUnlocked } from "../core/dpsGate.js";
 import { showDpsCompareModal } from "../components/DpsCompareModal.js";
 import { showDpsRowDetailModal } from "../components/DpsRowDetailModal.js";
 import { showDerivedFormulaModal } from "../components/DpsDerivedFormulaModal.js";
@@ -43,6 +40,7 @@ import {
   NO_WEIGHT_SPEED,
   weightSpeedRate,
 } from "../data/dpsConstants.js";
+import { METHOD_NAMES } from "../data/mappings.js";
 
 // 主表格 / 复制内容的列顺序（对比弹窗仍使用 RESULT_COLUMNS 原始顺序）
 const TABLE_COLUMNS = RESULT_TABLE_COLUMN_KEYS
@@ -95,6 +93,8 @@ let offhandCombo = null; // 可搜索副手下拉框（{ setOptions, setValue }�
 let refCombo = null; // 参照武学下拉框（{ setOptions, setValue }）
 let comboOffhandInput = null; // 「互备拳脚使用绑定副手」开关
 let balanceNeiliInput = null; // 「平衡耗内速度」开关
+let selectedMethods = new Set(); // 武学类型多选筛选（不持久化）
+let methodFilterUI = null; // 武学类型下拉按钮 / 菜单
 const qjRefs = {}; // 五个分支的槽位特性 / 等级 / 谙技值控件
 const weightRefs = {}; // 神兵重量输入 / 档位展示
 let qjDefBonusSelect = null; // 防守方「拳脚特性防御加成」下拉框
@@ -921,6 +921,80 @@ const SEARCH_CLEAR_ICON = `
   <path class="dps-clear-cross" d="M8.6 8.6l6.8 6.8M15.4 8.6l-6.8 6.8"/>
 </svg>`;
 
+function syncMethodFilterUI() {
+  if (!methodFilterUI) return;
+  const names = [...selectedMethods].map((id) => METHOD_NAMES[id] || id);
+  methodFilterUI.button.textContent = names.length ? names.join("、") : "全部";
+  methodFilterUI.button.title = methodFilterUI.button.textContent;
+  for (const [id, cb] of methodFilterUI.checkboxes) cb.checked = selectedMethods.has(id);
+}
+
+function methodFilterField() {
+  const button = el("button", {
+    class: "dps-combo-input dps-method-btn",
+    id: "dps-method-input",
+    type: "button",
+  }, "全部");
+  const caret = el("span", { class: "dps-combo-caret", "aria-hidden": "true" }, "▾");
+  const menu = el("div", { class: "dps-combo-list dps-method-menu hidden" });
+  const checkboxes = new Map();
+  for (const [id, name] of Object.entries(METHOD_NAMES)) {
+    const cb = el("input", { type: "checkbox", value: id });
+    cb.addEventListener("change", () => {
+      if (cb.checked) selectedMethods.add(id);
+      else selectedMethods.delete(id);
+      syncMethodFilterUI();
+      applyFilters();
+    });
+    checkboxes.set(id, cb);
+    menu.appendChild(el("label", { class: "dps-combo-option dps-method-option" }, [
+      cb,
+      el("span", { class: "dps-method-option-label" }, name),
+    ]));
+  }
+  menu.appendChild(el("button", {
+    class: "btn btn-ghost btn-sm dps-method-clear",
+    type: "button",
+    onclick: () => {
+      selectedMethods = new Set();
+      syncMethodFilterUI();
+      applyFilters();
+    },
+  }, "清空选择"));
+  const place = () => {
+    const r = button.getBoundingClientRect();
+    menu.style.position = "fixed";
+    menu.style.left = `${r.left}px`;
+    menu.style.top = `${r.bottom + 4}px`;
+    menu.style.width = `${r.width}px`;
+  };
+  const wrap = el("div", { class: "calc-field dps-combo-field dps-method-field" }, [
+    el("label", { for: button.id }, "武学类型"),
+    el("div", { class: "dps-combo" }, [button, caret, menu]),
+  ]);
+  button.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const opening = menu.classList.contains("hidden");
+    menu.classList.toggle("hidden", !opening);
+    if (opening) place();
+  });
+  document.addEventListener("click", (e) => {
+    if (!wrap.contains(e.target)) menu.classList.add("hidden");
+  });
+  window.addEventListener("resize", () => {
+    if (!menu.classList.contains("hidden")) place();
+  });
+  // 菜单是 fixed 定位，页面滚动时不会跟随按钮；直接收起，避免浮在表格上。
+  // 菜单内部滚动不关闭。
+  window.addEventListener("scroll", (e) => {
+    if (wrap.contains(e.target)) return;
+    menu.classList.add("hidden");
+  }, true);
+  methodFilterUI = { button, menu, checkboxes };
+  syncMethodFilterUI();
+  return wrap;
+}
+
 function toolbarSection() {
   const npcToggle = el("input", { type: "checkbox", id: "dps-show-npc" });
   npcToggle.checked = state.showNpc;
@@ -1030,6 +1104,7 @@ function toolbarSection() {
     el("div", { class: "filter-panel-content" }, [
       el("div", { class: "dps-toolbar-row" }, [
         referenceField(),
+        methodFilterField(),
         el("div", { class: "search-bar dps-search-bar" }, [
           el("span", { class: "search-icon", html: "&#128269;" }),
           searchInput,
@@ -1232,6 +1307,14 @@ function renderDerived(ctx) {
 function applyFilters() {
   const q = state.search.toLowerCase();
   let rows = allRows;
+  if (selectedMethods.size) {
+    rows = rows.filter((r) =>
+      String(r.methods || "")
+        .split(",")
+        .map((m) => m.trim())
+        .some((m) => selectedMethods.has(m)),
+    );
+  }
   if (q) {
     rows = rows.filter((r) =>
       `${r.name} ${r.family} ${r.damageAttr} ${r.weaponDisplay || r.weapon} ${r.id}`.toLowerCase().includes(q),
@@ -1420,6 +1503,8 @@ function resetParams() {
   state.useComboOffhand = false;
   state.balanceNeili = false;
   state.refRowKey = "";
+  selectedMethods = new Set();
+  syncMethodFilterUI();
   if (balanceNeiliInput) balanceNeiliInput.checked = false;
   refCombo?.setValue();
   savedParry = null;
@@ -1479,17 +1564,8 @@ function fallbackCopy(text) {
 
 /* ==================== 初始化 ==================== */
 
-// @TEMP-DPS-GATE 临时门禁包装，验证通过后删掉本函数，把 initDpsPage 改名回 init
 async function init() {
   initHeader("dps").catch(() => {});
-  if (isDpsUnlocked()) {
-    await initDpsPage();
-    return;
-  }
-  showDpsGate(() => { initDpsPage(); });
-}
-
-async function initDpsPage() {
   loadState();
   buildPage();
   bindTableEvents();

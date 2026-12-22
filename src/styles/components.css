@@ -1242,13 +1242,14 @@
   padding: 1px 8px;
   border-radius: 999px;
   background: var(--bg-secondary);
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border);
   font-size: 0.75rem;
   line-height: 1.6;
   white-space: nowrap;
 }
 .metric-chip-label {
-  color: var(--text-muted);
+  color: var(--text-secondary);
+  font-weight: 500;
 }
 .metric-chip-value {
   color: var(--text-primary);
@@ -1310,11 +1311,21 @@
 .effect-block + .effect-block {
   margin-top: 8px;
 }
+.effect-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
 .effect-block-title {
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--text-muted);
-  margin-bottom: 4px;
+}
+.effect-raw-pre {
+  margin: 0 0 6px 0;
+  font-size: 0.78rem;
 }
 .effect-list {
   display: flex;
