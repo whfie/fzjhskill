@@ -698,8 +698,33 @@ function createSearchCombo({ id, label, placeholder, emptyText, fieldClass = "",
     input.setAttribute("aria-expanded", "true");
   };
 
-  // 移动端不要自动全选文字：触摸 focus 会触发文本选择手柄，且容易误触
-  input.addEventListener("focus", () => { open(""); });
+  // 移动端按「下拉选择」处理：触摸输入框只开关列表，不聚焦输入框，
+  // 避免弹出光标/软键盘引发 resize、页面滚动把列表闪退。
+  const isTouchPointer = (e) => e.pointerType === "touch" || e.pointerType === "pen";
+  let touchOpenAt = 0;
+  let readonlyTimer = 0;
+  const touchOpen = () => {
+    touchOpenAt = Date.now();
+    // iOS Safari 可能忽略 pointerdown 的 preventDefault，短暂 readonly 阻止软键盘
+    input.readOnly = true;
+    clearTimeout(readonlyTimer);
+    readonlyTimer = setTimeout(() => { input.readOnly = false; }, 600);
+  };
+  input.addEventListener("pointerdown", (e) => {
+    if (!isTouchPointer(e)) return;
+    e.preventDefault();
+    touchOpen();
+    if (list.classList.contains("hidden")) open("");
+    else close();
+  });
+  input.addEventListener("focus", () => {
+    if (Date.now() - touchOpenAt < 600) {
+      input.blur();
+      open("");
+      return;
+    }
+    open("");
+  });
   input.addEventListener("input", () => open(input.value));
   input.addEventListener("blur", () => { syncText(); close(); });
   input.addEventListener("keydown", (e) => {
@@ -728,9 +753,14 @@ function createSearchCombo({ id, label, placeholder, emptyText, fieldClass = "",
     e.preventDefault();
     if (list.classList.contains("hidden")) {
       open("");
-      input.focus({ preventScroll: true });
+      if (!isTouchPointer(e)) input.focus({ preventScroll: true });
     } else close();
   });
+  // 触摸模式输入框不会获得焦点，点空白区域时需要手动收起
+  document.addEventListener("pointerdown", (e) => {
+    if (list.classList.contains("hidden") || field.contains(e.target)) return;
+    close();
+  }, true);
   window.addEventListener("resize", close);
   document.addEventListener("scroll", (e) => {
     if (e.target === list || list.contains(e.target)) return;
