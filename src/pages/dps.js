@@ -698,35 +698,35 @@ function createSearchCombo({ id, label, placeholder, emptyText, fieldClass = "",
     input.setAttribute("aria-expanded", "true");
   };
 
-  // 移动端按「下拉选择」处理：触摸输入框只开关列表，不聚焦输入框，
-  // 避免弹出光标/软键盘引发 resize、页面滚动把列表闪退。
+  // 移动端触摸：允许输入框正常获得焦点以唤起键盘输入；
+  // 软键盘弹出会触发页面滚动/视口 resize，这里改为重新定位列表而不是关闭。
   const isTouchPointer = (e) => e.pointerType === "touch" || e.pointerType === "pen";
-  let touchOpenAt = 0;
-  let readonlyTimer = 0;
-  const touchOpen = () => {
-    touchOpenAt = Date.now();
-    // iOS Safari 可能忽略 pointerdown 的 preventDefault，短暂 readonly 阻止软键盘
-    input.readOnly = true;
-    clearTimeout(readonlyTimer);
-    readonlyTimer = setTimeout(() => { input.readOnly = false; }, 600);
+  let touchFocused = false;
+  let touchPointerAt = 0;
+  const reposition = () => {
+    if (!list.classList.contains("hidden")) place();
   };
   input.addEventListener("pointerdown", (e) => {
     if (!isTouchPointer(e)) return;
-    e.preventDefault();
-    touchOpen();
+    touchPointerAt = Date.now();
+    touchFocused = true;
+    scrollGuardUntil = Date.now() + 800;
     if (list.classList.contains("hidden")) open("");
-    else close();
   });
   input.addEventListener("focus", () => {
-    if (Date.now() - touchOpenAt < 600) {
-      input.blur();
-      open("");
-      return;
+    if (Date.now() - touchPointerAt < 600) {
+      touchFocused = true;
+      scrollGuardUntil = Date.now() + 800;
     }
-    open("");
+    if (list.classList.contains("hidden")) open("");
+    else place();
   });
   input.addEventListener("input", () => open(input.value));
-  input.addEventListener("blur", () => { syncText(); close(); });
+  input.addEventListener("blur", () => {
+    touchFocused = false;
+    syncText();
+    close();
+  });
   input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -752,21 +752,36 @@ function createSearchCombo({ id, label, placeholder, emptyText, fieldClass = "",
   caret.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     if (list.classList.contains("hidden")) {
+      if (isTouchPointer(e)) {
+        touchPointerAt = Date.now();
+        touchFocused = true;
+        scrollGuardUntil = Date.now() + 800;
+      }
       open("");
-      if (!isTouchPointer(e)) input.focus({ preventScroll: true });
-    } else close();
+      input.focus({ preventScroll: true });
+    } else {
+      if (isTouchPointer(e)) touchFocused = false;
+      close();
+    }
   });
-  // 触摸模式输入框不会获得焦点，点空白区域时需要手动收起
+  // 触摸输入时输入框保持聚焦，点空白区域时收起列表（blur 会同步触发）
   document.addEventListener("pointerdown", (e) => {
     if (list.classList.contains("hidden") || field.contains(e.target)) return;
+    touchFocused = false;
     close();
   }, true);
-  window.addEventListener("resize", close);
+  window.addEventListener("resize", reposition);
+  window.visualViewport?.addEventListener("resize", reposition);
+  window.visualViewport?.addEventListener("scroll", reposition);
   document.addEventListener("scroll", (e) => {
     if (e.target === list || list.contains(e.target)) return;
-    // 移动端点击输入框时浏览器会滚动到焦点位置，此时不要立刻把刚打开的列表关掉
-    if (Date.now() < scrollGuardUntil) return;
-    if (!list.classList.contains("hidden")) close();
+    if (list.classList.contains("hidden")) return;
+    // 移动端输入时软键盘的弹出/页面自动滚动：只重新定位，不要把列表关掉
+    if (touchFocused || Date.now() < scrollGuardUntil) {
+      place();
+      return;
+    }
+    close();
   }, true);
 
   return {
