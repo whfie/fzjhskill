@@ -626,6 +626,7 @@ function createSearchCombo({ id, label, placeholder, emptyText, fieldClass = "",
   let options = [];
   let filtered = [];
   let activeIndex = -1;
+  let scrollGuardUntil = 0;
 
   const labelOf = (v) => options.find((o) => o.value === v)?.label || "";
   const syncText = () => {
@@ -681,7 +682,7 @@ function createSearchCombo({ id, label, placeholder, emptyText, fieldClass = "",
           "data-value": o.value,
           title: o.label,
         }, o.label);
-        opt.addEventListener("mousedown", (e) => {
+        opt.addEventListener("pointerdown", (e) => {
           e.preventDefault();
           choose(o.value);
         });
@@ -689,11 +690,16 @@ function createSearchCombo({ id, label, placeholder, emptyText, fieldClass = "",
       });
     }
     place();
+    scrollGuardUntil = Date.now() + 400;
+    requestAnimationFrame(() => {
+      if (!list.classList.contains("hidden")) place();
+    });
     list.classList.remove("hidden");
     input.setAttribute("aria-expanded", "true");
   };
 
-  input.addEventListener("focus", () => { open(""); input.select(); });
+  // 移动端不要自动全选文字：触摸 focus 会触发文本选择手柄，且容易误触
+  input.addEventListener("focus", () => { open(""); });
   input.addEventListener("input", () => open(input.value));
   input.addEventListener("blur", () => { syncText(); close(); });
   input.addEventListener("keydown", (e) => {
@@ -718,14 +724,18 @@ function createSearchCombo({ id, label, placeholder, emptyText, fieldClass = "",
       input.blur();
     }
   });
-  caret.addEventListener("mousedown", (e) => {
+  caret.addEventListener("pointerdown", (e) => {
     e.preventDefault();
-    if (list.classList.contains("hidden")) input.focus();
-    else close();
+    if (list.classList.contains("hidden")) {
+      open("");
+      input.focus({ preventScroll: true });
+    } else close();
   });
   window.addEventListener("resize", close);
   document.addEventListener("scroll", (e) => {
     if (e.target === list || list.contains(e.target)) return;
+    // 移动端点击输入框时浏览器会滚动到焦点位置，此时不要立刻把刚打开的列表关掉
+    if (Date.now() < scrollGuardUntil) return;
     if (!list.classList.contains("hidden")) close();
   }, true);
 
@@ -1022,10 +1032,23 @@ function toolbarSection() {
     saveState();
     renderAll();
   });
-  const comboOffhandLabel = el("label", { class: "calc-check", for: comboOffhandInput.id }, [
-    comboOffhandInput,
-    "互备拳脚使用绑定副手",
-  ]);
+  // 三个独立开关合并成一组复选框，移动端一行三等分；每个开关悬停各自显示完整说明
+  const optionToggleGroup = el(
+    "div",
+    { class: "dps-option-toggles", role: "group", "aria-label": "筛选与计算开关" },
+    [
+      { input: npcToggle, text: "NPC武学", tip: "显示NPC武学" },
+      { input: balanceNeiliInput, text: "平衡耗内", tip: "平衡各武学耗内速度" },
+      { input: comboOffhandInput, text: "互备副手", tip: "有互备拳脚的武学使用互备拳脚作为副手" },
+    ].map(({ input, text, tip }) => {
+      input.setAttribute("aria-label", tip);
+      return el("label", { class: "dps-toggle", for: input.id }, [
+        input,
+        el("span", { class: "dps-toggle-text" }, text),
+        el("span", { class: "dps-toggle-tip", "aria-hidden": "true" }, tip),
+      ]);
+    }),
+  );
 
   const viewRadios = WEAPON_VIEW_MODES.map((mode) => {
     const radio = el("input", {
@@ -1041,7 +1064,10 @@ function toolbarSection() {
       saveState();
       renderAll();
     });
-    return el("label", { class: "calc-check", for: radio.id }, [radio, mode.label]);
+    return el("label", { class: "calc-check", for: radio.id }, [
+      radio,
+      el("span", { class: "dps-view-label" }, mode.label),
+    ]);
   });
   const weaponViewGroup = el(
     "div",
@@ -1084,34 +1110,60 @@ function toolbarSection() {
     disabled: "disabled",
     onclick: openCompare,
   }, "对比选中 (0/2)");
+  const copyBtn = el("button", {
+    class: "btn btn-ghost btn-sm",
+    type: "button",
+    onclick: copyTable,
+  }, "复制表格");
+  const statsEl = el("span", { class: "stats-info", id: "dpsStats" }, "加载数据中...");
+  // 复制按钮固定在标题栏右侧（桌面端 / 移动端一致）
+  const headerEl = el("div", { class: "filter-panel-header calc-static calc-table-header" }, [
+    el("div", { class: "filter-panel-title" }, "武学秒伤排行"),
+    copyBtn,
+  ]);
+  const toolbarRow = el("div", { class: "dps-toolbar-row" }, [
+    referenceField(),
+    methodFilterField(),
+    el("div", { class: "search-bar dps-search-bar" }, [
+      el("span", { class: "search-icon", html: "&#128269;" }),
+      searchInput,
+      clearBtn,
+    ]),
+    statsEl,
+  ]);
+  const tableActions = el("div", { class: "dps-table-actions calc-toolbar" }, [
+    weaponViewGroup,
+    optionToggleGroup,
+    compareBtn,
+  ]);
+
+  // 移动端：统计信息移到对比选中按钮下方（布局保持原样）；
+  // 桌面端：统计信息移到标题栏右侧（标题与复制按钮之间）；
+  // 宽屏（≥1360px）：档位/开关/对比并入筛选行成单行工具栏，窄桌面保持两行
+  const mobileMedia = window.matchMedia("(max-width: 768px)");
+  const wideMedia = window.matchMedia("(min-width: 1360px)");
+  const applyToolbarPlacement = () => {
+    if (mobileMedia.matches) {
+      tableActions.append(weaponViewGroup, optionToggleGroup, compareBtn, statsEl);
+    } else {
+      headerEl.insertBefore(statsEl, copyBtn);
+      if (wideMedia.matches) toolbarRow.append(weaponViewGroup, optionToggleGroup, compareBtn);
+      else tableActions.append(weaponViewGroup, optionToggleGroup, compareBtn);
+    }
+  };
+  applyToolbarPlacement();
+  const watchToolbarMq = (mq) => {
+    if (mq.addEventListener) mq.addEventListener("change", applyToolbarPlacement);
+    else mq.addListener(applyToolbarPlacement);
+  };
+  watchToolbarMq(mobileMedia);
+  watchToolbarMq(wideMedia);
 
   return el("section", { class: "filter-panel" }, [
-    el("div", { class: "filter-panel-header calc-static calc-table-header" }, [
-      el("div", { class: "filter-panel-title" }, "武学秒伤排行"),
-      el("div", { class: "filter-panel-actions calc-toolbar" }, [
-        weaponViewGroup,
-        el("label", { class: "calc-check", for: npcToggle.id }, [npcToggle, "显示NPC武学"]),
-        el("label", { class: "calc-check", for: balanceNeiliInput.id }, [balanceNeiliInput, "平衡耗内速度"]),
-        el("div", { class: "dps-combo-switch" }, comboOffhandLabel),
-        compareBtn,
-        el("button", {
-          class: "btn btn-ghost btn-sm",
-          type: "button",
-          onclick: copyTable,
-        }, "复制表格"),
-      ]),
-    ]),
+    headerEl,
     el("div", { class: "filter-panel-content" }, [
-      el("div", { class: "dps-toolbar-row" }, [
-        referenceField(),
-        methodFilterField(),
-        el("div", { class: "search-bar dps-search-bar" }, [
-          el("span", { class: "search-icon", html: "&#128269;" }),
-          searchInput,
-          clearBtn,
-        ]),
-        el("span", { class: "stats-info", id: "dpsStats" }, "加载数据中..."),
-      ]),
+      toolbarRow,
+      tableActions,
       el("p", { class: "calc-hint" }, "点击列头排序；选参照武学后「秒伤」列显示与其互相施加减益后的相对差值；勾选两行后点「对比选中」查看详细结果。"),
       el("div", { class: "dps-table-wrap", id: "dpsTableWrap" }, [
         el("table", { class: "passive-table calc-table dps-table", id: "dpsTable" }),

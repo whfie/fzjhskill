@@ -452,9 +452,9 @@ export const RESULT_TABLE_COLUMN_KEYS = Object.freeze([
 /* ==================== 神兵显示档位 ==================== */
 // best = 每武学只取秒伤第 1 名；top2 = 第 1、2 名（最优 + 次优）；all = 全部神兵
 export const WEAPON_VIEW_MODES = Object.freeze([
-  { value: "best", label: "显示最优神兵", summary: "每武学仅最优神兵" },
-  { value: "top2", label: "显示次优神兵", summary: "每武学最优与次优神兵" },
-  { value: "all", label: "显示全部神兵", summary: "全部神兵" },
+  { value: "best", label: "最优神兵", summary: "每武学仅最优神兵" },
+  { value: "top2", label: "次优神兵", summary: "每武学最优与次优神兵" },
+  { value: "all", label: "全部神兵", summary: "全部神兵" },
 ]);
 
 /* ==================== localStorage ==================== */

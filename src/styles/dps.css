@@ -236,6 +236,10 @@
   gap: 10px;
   margin-bottom: 10px;
 }
+.dps-table-actions {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: 10px; margin-bottom: 10px;
+}
 .dps-method-field { flex: 0 1 180px; min-width: 160px; }
 .dps-method-field .dps-combo { width: 100%; }
 .dps-method-btn {
@@ -277,32 +281,80 @@
 .dps-ref-field { flex: 0 1 200px; min-width: 160px; }
 .dps-ref-field .dps-combo { width: 100%; }
 @media (max-width: 768px) {
-  .dps-ref-field,
-  .dps-method-field { flex: 1 1 100%; min-width: 0; }
+  .dps-toolbar-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .dps-ref-field { grid-column: 1; grid-row: 1; min-width: 0; }
+  .dps-method-field { grid-column: 2; grid-row: 1; min-width: 0; }
+  .dps-search-bar { grid-column: 1 / -1; grid-row: 2; max-width: none; }
+  .dps-toolbar-row .stats-info { grid-column: 1 / -1; grid-row: 3; }
   .dps-ref-field .dps-combo,
   .dps-method-field .dps-combo { width: 100%; }
+  .dps-table-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .dps-table-actions > .btn { width: 100%; }
 }
 /* 相对秒伤：正红负绿（与表格涨跌色一致） */
 .dps-table td.dps-rel-up { color: var(--danger); font-weight: 600; }
 .dps-table td.dps-rel-down { color: var(--success); font-weight: 600; }
 
-/* 神兵显示档位：三选一单选框 */
-.dps-weapon-view {
+/* 神兵显示档位（单选）+ 独立开关（复选）：统一高度的分段控件组 */
+.dps-weapon-view,
+.dps-option-toggles {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 4px 10px;
+  gap: 12px;
+  min-height: 32px;
+  padding: 0 12px;
   background: var(--bg-secondary);
   border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
 }
 .dps-weapon-view .calc-check {
-  gap: 4px;
+  gap: 5px;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+  transition: color var(--transition);
+}
+.dps-weapon-view .calc-check:hover,
+.dps-weapon-view input[type="radio"]:checked + .dps-view-label {
+  color: var(--text-primary);
 }
 .dps-weapon-view input[type="radio"] {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
   margin: 0;
+  accent-color: var(--accent);
   cursor: pointer;
+}
+.dps-weapon-view input[type="radio"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* 工具栏右侧操作按钮与控件组同高 */
+.dps-table-actions > .btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 0.78rem;
+}
+#dps-compare-btn {
+  margin-left: auto;
+}
+/* 窄桌面（769-860px）：压缩组内间距与按钮内边距，避免复制按钮单独折行 */
+@media (min-width: 769px) and (max-width: 860px) {
+  .dps-table-actions {
+    gap: 8px;
+  }
+  .dps-weapon-view,
+  .dps-option-toggles {
+    gap: 8px;
+    padding: 0 9px;
+  }
+  .dps-table-actions > .btn {
+    padding: 0 10px;
+  }
 }
 
 /* 搜索框清空入口 */
@@ -353,6 +405,66 @@
 .dps-search-clear:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* ===== PC（≥769px）工具栏两行重排：控件统一高度、底部对齐，统计信息移入标题栏 =====
+   移动端（≤768px）不受影响，仍走原有的 grid 布局 */
+@media (min-width: 769px) {
+  /* 筛选行：均匀间距、底部对齐；搜索框填满剩余宽度，不再 space-between */
+  .dps-toolbar-row {
+    justify-content: flex-start;
+    align-items: flex-end;
+    flex-wrap: nowrap;
+  }
+  .dps-ref-field { flex: 0 0 200px; }
+  .dps-method-field { flex: 0 0 180px; }
+  .dps-search-bar {
+    flex: 1 1 auto;
+    min-width: 220px;
+    max-width: none;
+  }
+  /* 搜索框与下拉框同高（相同上下内边距与字号），圆角统一 */
+  .dps-search-bar .dps-search-input {
+    padding: 5px 36px 5px 32px;
+    font-size: 0.8rem;
+    border-radius: var(--radius-sm);
+  }
+  .dps-search-bar .search-icon {
+    left: 10px;
+    font-size: 0.95rem;
+  }
+  .dps-search-bar .dps-search-clear {
+    right: 6px;
+    width: 22px;
+    height: 22px;
+  }
+  /* 标题栏统计信息：占据标题与复制按钮之间的剩余空间，右对齐，超长省略 */
+  .calc-table-header { gap: 12px; }
+  .calc-table-header .stats-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    text-align: right;
+    font-size: 0.76rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* ===== 宽屏（≥1360px）单行工具栏：档位/开关/对比并入筛选行 =====
+   搜索框限宽 220-360px，不再独占整行；1360px 以下自动回到两行布局 */
+@media (min-width: 1360px) {
+  .dps-search-bar {
+    flex: 1 1 240px;
+    min-width: 220px;
+    max-width: 360px;
+  }
+  /* 控件并入筛选行后 actions 容器为空，隐藏以免留下多余间距 */
+  .dps-table-actions:empty {
+    display: none;
+  }
 }
 
 .dps-table-wrap {
@@ -811,18 +923,112 @@
   text-align: center;
 }
 
-/* 表头右侧：互备拳脚使用绑定副手（与显示NPC武学、神兵显示档位同一排） */
-.dps-combo-switch {
+/* 独立开关（NPC武学 / 平衡耗内 / 互备副手）：保留原生复选框，容器样式与神兵档位共用 */
+.dps-toggle {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-light);
-  border-radius: var(--radius-md);
-}
-.dps-combo-switch .calc-check {
-  gap: 4px;
+  gap: 5px;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
   white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.dps-toggle input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.dps-toggle input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.dps-toggle:hover {
+  color: var(--text-primary);
+}
+.dps-toggle input:checked + .dps-toggle-text {
+  color: var(--text-primary);
+}
+
+/* 每个复选框各自悬停/聚焦时，在自身下方弹出完整说明 */
+.dps-toggle-tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  z-index: 50;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 48px));
+  padding: 8px 11px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.76rem;
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--text-primary);
+  white-space: normal;
+  text-align: left;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s ease, visibility 0.15s ease;
+}
+/* 第一项左对齐、第二项居中、第三项右对齐，避免提示框超出视口 */
+.dps-toggle:nth-child(1) .dps-toggle-tip {
+  left: 0;
+}
+.dps-toggle:nth-child(2) .dps-toggle-tip {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.dps-toggle:nth-child(3) .dps-toggle-tip {
+  left: auto;
+  right: 0;
+}
+.dps-toggle:hover .dps-toggle-tip,
+.dps-toggle input:focus-visible ~ .dps-toggle-tip {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* 移动端：神兵档位与三个开关都占满整行，三列等分居中 */
+@media (max-width: 768px) {
+  .dps-weapon-view,
+  .dps-option-toggles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    padding: 4px;
+  }
+  .dps-weapon-view .calc-check,
+  .dps-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
+    padding: 4px 2px;
+  }
+  .dps-weapon-view .calc-check {
+    font-size: 0.78rem;
+  }
+  /* 移动端：统计信息排在对比按钮下方，复制按钮在标题栏右侧 */
+  .dps-table-actions > .stats-info {
+    margin: 0;
+    padding: 2px 0 0;
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
 }
 
 /* 防守方被遗忘开关：沿用预设弹窗的 toggle 样式，仅补充间距与禁用态 */
